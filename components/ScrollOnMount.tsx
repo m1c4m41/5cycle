@@ -4,7 +4,10 @@ import { useEffect } from "react";
 
 export function ScrollOnMount({ id }: { id: string }) {
   useEffect(() => {
-    document.getElementById(id)?.scrollIntoView({ block: "start" });
+    const el = document.getElementById(id);
+    if (!el) return;
+    (window as unknown as { __cycleScrolled?: number }).__cycleScrolled = Date.now(); // tells ScrollKeeper to stand down
+    el.scrollIntoView({ block: "start" });
   }, [id]);
   return null;
 }
