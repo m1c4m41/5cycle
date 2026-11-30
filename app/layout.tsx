@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { BackMarker } from "@/components/BackMarker";
 import { ScrollKeeper } from "@/components/ScrollKeeper";
@@ -17,14 +18,18 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
+  // The student's saved choice (cookie, mirrored in localStorage). With none, the script below
+  // follows the device: dark if the device is set to dark, light otherwise.
+  const saved = (await cookies()).get("5c-theme")?.value;
+  const theme = saved === "dark" || saved === "light" ? saved : undefined;
   return (
-    <html lang="en" data-school={user?.school ? user.school.toLowerCase() : undefined} suppressHydrationWarning>
+    <html lang="en" data-theme={theme} data-school={user?.school ? user.school.toLowerCase() : undefined} suppressHydrationWarning>
       <head>
-        {/* Apply the saved (or system) theme before first paint so there is no light flash. */}
+        {/* Before first paint: saved choice (localStorage / cookie), else the device's light / dark setting. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('5c-theme');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){}",
+              "try{var t=localStorage.getItem('5c-theme');if(t!=='light'&&t!=='dark'){var m=document.cookie.match(/(?:^|;\\s*)5c-theme=(light|dark)/);t=m?m[1]:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}document.documentElement.dataset.theme=t}catch(e){}",
           }}
         />
       </head>

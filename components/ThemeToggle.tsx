@@ -1,12 +1,20 @@
 "use client";
-/** Light / dark slider with ☀️ and 🌙 on either side. The choice is remembered in this browser; until it is made, the system setting applies. */
+/** Light / dark slider with ☀️ and 🌙 on either side. The choice is remembered in this browser (cookie + localStorage); until then it follows the device's light / dark setting. */
 import { useEffect, useState } from "react";
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(false);
   const [ready, setReady] = useState(false); // no sliding animation for the initial state
   useEffect(() => {
-    setDark(document.documentElement.dataset.theme === "dark");
+    const isDark = document.documentElement.dataset.theme === "dark";
+    setDark(isDark);
+    // A choice that so far only lives in localStorage also gets its cookie (the server reads the cookie).
+    try {
+      const ls = localStorage.getItem("5c-theme");
+      if ((ls === "dark" || ls === "light") && !/(?:^|;\s*)5c-theme=/.test(document.cookie)) {
+        document.cookie = `5c-theme=${ls}; path=/; max-age=31536000; samesite=lax`;
+      }
+    } catch {}
     const t = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(t);
   }, []);
@@ -15,6 +23,8 @@ export function ThemeToggle() {
     try {
       localStorage.setItem("5c-theme", next ? "dark" : "light");
     } catch {}
+    // A cookie too, so the server can render the right theme from the first byte.
+    document.cookie = `5c-theme=${next ? "dark" : "light"}; path=/; max-age=31536000; samesite=lax`;
     setDark(next);
   };
   return (
