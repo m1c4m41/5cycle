@@ -215,8 +215,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
           </div>
         </div>
 
-        <div className="mt-3 grid gap-3 md:grid-cols-12">
-          <fieldset className="md:col-span-4">
+        {/* Campus | Credits (narrow) | Days (one line) | Time */}
+        <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,14rem)_6.5rem_minmax(0,1fr)_9.5rem]">
+          <fieldset>
             <legend className="label">Teaching campus</legend>
             <div className="flex flex-wrap gap-x-3 gap-y-1">
               {SCHOOLS.map((s) => (
@@ -237,7 +238,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
             </div>
           </fieldset>
 
-          <div className="md:col-span-2">
+          <div>
             <label className="label" htmlFor="minCredits">
               Credits
             </label>
@@ -249,7 +250,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                 step="0.25"
                 min="0"
                 defaultValue={minCredits ?? ""}
-                className="input"
+                className="input !px-1.5"
                 placeholder="min"
               />
               <input
@@ -258,16 +259,16 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                 step="0.25"
                 min="0"
                 defaultValue={maxCredits ?? ""}
-                className="input"
+                className="input !px-1.5"
                 placeholder="max"
                 aria-label="Maximum credits"
               />
             </div>
           </div>
 
-          <fieldset className="md:col-span-4">
+          <fieldset>
             <legend className="label">Days (class meets only on these)</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 md:flex-nowrap md:whitespace-nowrap">
               {[
                 ["M", "Mon"],
                 ["T", "Tue"],
@@ -291,7 +292,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
             </div>
           </fieldset>
 
-          <fieldset className="md:col-span-2">
+          <fieldset>
             <legend className="label">Time</legend>
             <div className="grid grid-cols-2 gap-1">
               <input
