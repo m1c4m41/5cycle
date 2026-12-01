@@ -517,6 +517,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             <span className="label">
               Count it toward (optional — check every box it fills, the engine decides the rest)
             </span>
+            <p className="mt-1 text-xs font-semibold text-amber-600">
+              Heads up: a box this class doesn&apos;t officially match needs your advisor&apos;s approval to count.
+            </p>
             <div className="mt-1">
               <GroupCheckboxes
                 wide
@@ -525,6 +528,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                 policy={overlapPolicyFor(user?.school)}
                 pairUse={pairUseFrom(assignments ?? { sections: new Map(), manuals: new Map() }, sets, "", sections)}
                 strictGe={false}
+                advisorTags={false}
                 creditsInput={{ name: "credits", perCourse: user.school === "HM" ? 3 : 1 }}
               />
             </div>

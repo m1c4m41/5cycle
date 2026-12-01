@@ -26,6 +26,7 @@ export function GroupCheckboxes({
   half = false,
   wide = false,
   advisorWarning = true,
+  advisorTags = true,
   creditsInput,
 }: {
   sets: CountingSet[];
@@ -44,6 +45,8 @@ export function GroupCheckboxes({
   wide?: boolean;
   /** Ask for confirmation when a ticked box isn't an official match. Off for planned (pinned) classes. */
   advisorWarning?: boolean;
+  /** Show the small "(advisor approval)" note beside boxes the class doesn't officially match. */
+  advisorTags?: boolean;
   /** A credits field in the same form (by name): typing under one full course closes the GE / Breadth boxes live. */
   creditsInput?: { name: string; perCourse: number };
 }) {
@@ -128,7 +131,7 @@ export function GroupCheckboxes({
               {set.groups.map((g) => {
                 const reason = boxBlockReason({ set, group: g, strictGe, half: isHalf, checked, policy, pairUse, sets });
                 const off = reason !== null;
-                const needsAdvisor = advisorWarning && !g.matches && !g.auto && !(set.kind === "ge" && strictGe);
+                const needsAdvisor = advisorWarning && advisorTags && !g.matches && !g.auto && !(set.kind === "ge" && strictGe);
                 return (
                   <label
                     key={g.id}
