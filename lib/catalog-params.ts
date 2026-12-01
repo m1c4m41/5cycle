@@ -41,6 +41,21 @@ export function hrefFor(sp: SP, overrides: Record<string, string | undefined>) {
 }
 
 
+/** "09:35" (from <input type="time">) -> seconds since midnight, or undefined. */
+export function clock(v: string | string[] | undefined): number | undefined {
+  const m = /^(\d{1,2}):(\d{2})/.exec(one(v));
+  if (!m) return undefined;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  return h < 24 && mi < 60 ? h * 3600 + mi * 60 : undefined;
+}
+/** Chosen meeting days, as the single letters stored in the catalog (M T W R F S U). */
+export function dayList(v: string | string[] | undefined): string[] {
+  return list(v)
+    .map((d) => d.toUpperCase())
+    .filter((d) => /^[MTWRFSU]$/.test(d));
+}
+
 /** The search filters in the URL, as a catalog query (no paging). */
 export function queryFromSp(sp: SP, term: string, notAtSchool: string): CatalogQuery {
   return {
@@ -54,6 +69,10 @@ export function queryFromSp(sp: SP, term: string, notAtSchool: string): CatalogQ
     maxCredits: num(sp.maxCredits),
     openOnly: one(sp.open) === "1",
     permOnly: one(sp.perm) === "1",
+    days: dayList(sp.day),
+    timeFrom: clock(sp.from),
+    timeTo: clock(sp.to),
+    startsAt: clock(sp.at),
     notAtSchool: notAtSchool || undefined,
     sort: (one(sp.sort) || "code") as "code" | "title" | "credits" | "perm",
   };

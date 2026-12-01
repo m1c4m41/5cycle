@@ -45,8 +45,8 @@ const FEATURES: { title: string; body: string; href: string; cta: string }[] = [
   {
     title: "One click to your registrar portal",
     body: "Taught off your home campus? Cross-registration sections are flagged 'perm needed' and one button opens your home campus registrar portal in a new tab — the section's code, term, credits and meeting times are right there on the page to enter into the form.",
-    href: "/catalog?perm=1",
-    cta: "Find sections with perm seats →",
+    href: "/catalog",
+    cta: "Browse the catalog →",
   },
   {
     title: "Professor ratings, ours and theirs",

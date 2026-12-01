@@ -17,7 +17,7 @@ import { Timetable } from "@/components/Timetable";
 import { InfiniteSections } from "@/components/InfiniteSections";
 import { SectionCards } from "@/components/SectionCards";
 import { GapCards } from "@/components/GapCards";
-import { hrefFor, list, num, one, cr, queryFromSp, type SP } from "@/lib/catalog-params";
+import { hrefFor, list, num, one, cr, queryFromSp, clock, dayList, type SP } from "@/lib/catalog-params";
 import { AutoHideBar } from "@/components/AutoHideBar";
 import { LiveGrid } from "@/components/LiveGrid";
 import { PreviewCard } from "@/components/PreviewCard";
@@ -43,6 +43,10 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const sort = one(sp.sort) || "code";
   const openOnly = one(sp.open) === "1";
   const permOnly = one(sp.perm) === "1";
+  const days = dayList(sp.day);
+  const timeFromS = clock(sp.from);
+  const timeToS = clock(sp.to);
+  const startsAtS = clock(sp.at);
   const notAtSchool = one(sp.notAt) === "1" ? (user?.school ?? "") : "";
   const minCredits = num(sp.minCredits);
   const maxCredits = num(sp.maxCredits);
@@ -66,6 +70,10 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
       maxCredits,
       openOnly,
       permOnly,
+      days,
+      timeFrom: timeFromS,
+      timeTo: timeToS,
+      startsAt: startsAtS,
       notAtSchool: notAtSchool || undefined,
       sort: sort as "code" | "title" | "credits" | "perm",
       limit: PAGE_SIZE,
@@ -129,6 +137,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
     (instructor ? 1 : 0) +
     (openOnly ? 1 : 0) +
     (permOnly ? 1 : 0) +
+    (days.length ? 1 : 0) +
+    (timeFromS !== undefined || timeToS !== undefined ? 1 : 0) +
+    (startsAtS !== undefined ? 1 : 0) +
     (notAtSchool ? 1 : 0) +
     (minCredits !== undefined ? 1 : 0) +
     (maxCredits !== undefined ? 1 : 0);
@@ -226,27 +237,6 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
             </div>
           </fieldset>
 
-          <div className="md:col-span-4">
-            <label className="label" htmlFor="dept">
-              Department {depts.length ? `(=${depts.join(", ")})` : ""}
-            </label>
-            <input
-              id="dept"
-              name="dept"
-              defaultValue={depts.join(",")}
-              className="input font-mono text-xs"
-              placeholder="CSCI,MATH,ECON"
-              list="dept-list"
-            />
-            <datalist id="dept-list">
-              {fx.departments.map((d) => (
-                <option key={d.code} value={d.code}>
-                  {d.description}
-                </option>
-              ))}
-            </datalist>
-          </div>
-
           <div className="md:col-span-2">
             <label className="label" htmlFor="minCredits">
               Credits
@@ -275,42 +265,55 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
             </div>
           </div>
 
-          <fieldset className="md:col-span-2">
-            <legend className="label">Quick filters</legend>
-            <div className="flex flex-col gap-1 text-sm">
-              <label className="inline-flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  name="open"
-                  value="1"
-                  defaultChecked={openOnly}
-                  className="h-3.5 w-3.5 accent-brand-600"
-                />
-                Open only
-              </label>
-              <label className="inline-flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  name="perm"
-                  value="1"
-                  defaultChecked={permOnly}
-                  className="h-3.5 w-3.5 accent-brand-600"
-                />
-                Has perm seats
-              </label>
-              <label className="inline-flex items-center gap-1.5" title="Cross-registration shopping">
-                <input
-                  type="checkbox"
-                  name="notAt"
-                  value="1"
-                  defaultChecked={Boolean(notAtSchool)}
-                  className="h-3.5 w-3.5 accent-brand-600"
-                  disabled={!user}
-                />
-                Off-campus{user ? ` (not ${user.school})` : ""}
-              </label>
+          <fieldset className="md:col-span-6">
+            <legend className="label">Days (class meets only on these)</legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {[
+                ["M", "Mon"],
+                ["T", "Tue"],
+                ["W", "Wed"],
+                ["R", "Thu"],
+                ["F", "Fri"],
+                ["S", "Sat"],
+                ["U", "Sun"],
+              ].map(([v, label]) => (
+                <label key={v} className="inline-flex items-center gap-1.5 text-sm">
+                  <input
+                    type="checkbox"
+                    name="day"
+                    value={v}
+                    defaultChecked={days.includes(v)}
+                    className="h-3.5 w-3.5 accent-brand-600"
+                  />
+                  {label}
+                </label>
+              ))}
             </div>
           </fieldset>
+        </div>
+
+        <div className="mt-3 grid gap-3 md:grid-cols-12">
+          <div className="md:col-span-3">
+            <label className="label" htmlFor="from">
+              Starts no earlier than
+            </label>
+            <input id="from" name="from" type="time" defaultValue={sp.from ? one(sp.from) : ""} className="input" />
+          </div>
+          <div className="md:col-span-3">
+            <label className="label" htmlFor="to">
+              Ends no later than
+            </label>
+            <input id="to" name="to" type="time" defaultValue={sp.to ? one(sp.to) : ""} className="input" />
+          </div>
+          <div className="md:col-span-3">
+            <label className="label" htmlFor="at">
+              Starts at (exact time)
+            </label>
+            <input id="at" name="at" type="time" defaultValue={sp.at ? one(sp.at) : ""} className="input" />
+          </div>
+          <p className="self-end text-xs leading-snug text-ink-500 md:col-span-3">
+            Use the range, an exact start time, or both. Classes with no meeting time listed are left out.
+          </p>
         </div>
 
         {areas.length > 0 && (

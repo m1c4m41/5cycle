@@ -18,6 +18,13 @@ export type CatalogQuery = {
   maxCredits?: number;
   openOnly?: boolean;
   permOnly?: boolean;
+  /** Meeting days a class may use (M T W R F S U): every meeting must fall on these days. */
+  days?: string[];
+  /** Seconds since midnight: every meeting must start at/after `timeFrom` and end at/before `timeTo`. */
+  timeFrom?: number;
+  timeTo?: number;
+  /** Seconds since midnight: some meeting starts exactly then. */
+  startsAt?: number;
   /** Only courses taught somewhere *other* than this campus (cross-registration shopping). */
   notAtSchool?: string;
   limit?: number;
@@ -83,6 +90,35 @@ function buildWhere(q: CatalogQuery): Built {
   }
   if (q.permOnly) {
     where.push("s.perm_count > 0");
+  }
+  // Day / time filters work on the meeting rows; a section with no meeting time (TBA) can't match.
+  const validDays = (q.days ?? []).filter((d) => /^[MTWRFSU]$/.test(d));
+  const hasTime = typeof q.timeFrom === "number" || typeof q.timeTo === "number" || typeof q.startsAt === "number";
+  if (validDays.length || hasTime) {
+    where.push("EXISTS (SELECT 1 FROM section_schedules ss WHERE ss.section_id = s.id)");
+  }
+  if (validDays.length) {
+    const others = "MTWRFSU".split("").filter((d) => !validDays.includes(d));
+    if (others.length) {
+      where.push(
+        `NOT EXISTS (SELECT 1 FROM section_schedules ss WHERE ss.section_id = s.id AND (${others
+          .map(() => "ss.days LIKE ?")
+          .join(" OR ")}))`,
+      );
+      params.push(...others.map((d) => `%${d}%`));
+    }
+  }
+  if (typeof q.timeFrom === "number" && Number.isFinite(q.timeFrom)) {
+    where.push("NOT EXISTS (SELECT 1 FROM section_schedules ss WHERE ss.section_id = s.id AND ss.start_time < ?)");
+    params.push(q.timeFrom);
+  }
+  if (typeof q.timeTo === "number" && Number.isFinite(q.timeTo)) {
+    where.push("NOT EXISTS (SELECT 1 FROM section_schedules ss WHERE ss.section_id = s.id AND ss.end_time > ?)");
+    params.push(q.timeTo);
+  }
+  if (typeof q.startsAt === "number" && Number.isFinite(q.startsAt)) {
+    where.push("EXISTS (SELECT 1 FROM section_schedules ss WHERE ss.section_id = s.id AND ss.start_time = ?)");
+    params.push(q.startsAt);
   }
   const qc = q.q ? buildQClause(q.q) : null;
   if (qc) {
