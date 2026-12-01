@@ -1,0 +1,4 @@
+# DNS name of the Azure VM (set in the portal)
+fivecycle-db.northcentralus.cloudapp.azure.com {
+  reverse_proxy sqld:8080
+}

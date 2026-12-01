@@ -1,0 +1,22 @@
+# Runs on the Azure VM: the open-source libSQL server (same engine as Turso)
+# behind Caddy, which gets a free HTTPS certificate automatically.
+services:
+  sqld:
+    image: ghcr.io/tursodatabase/libsql-server:latest
+    restart: unless-stopped
+    environment:
+      SQLD_NODE: primary
+      SQLD_HTTP_LISTEN_ADDR: 0.0.0.0:8080
+      SQLD_AUTH_JWT_KEY_FILE: /auth/jwt.pub
+    volumes:
+      - ./data:/var/lib/sqld
+      - ./jwt.pub:/auth/jwt.pub:ro
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+volumes:
+  caddy_data:
