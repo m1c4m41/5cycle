@@ -1,13 +1,17 @@
 "use client";
 /** "Notify me when a spot opens" — shown on full, planned, no-perm classes. */
-import { useActionState, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { toggleSeatAlertAction } from "@/actions/planner";
 import type { ActionState } from "@/lib/server";
 
 export function SeatAlertToggle({ sectionId, on }: { sectionId: string; on: boolean }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(toggleSeatAlertAction, null);
   const form = useRef<HTMLFormElement>(null);
-  const checked = state?.ok ? state.notice?.startsWith("We") === true : on;
+  // Show the new state the instant it's clicked; the server answer then confirms (or undoes) it.
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  useEffect(() => setOptimistic(null), [state]);
+  const confirmed = state?.ok ? state.notice?.startsWith("We") === true : on;
+  const checked = optimistic ?? confirmed;
   return (
     <form ref={form} action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="sectionId" value={sectionId} />
@@ -17,7 +21,10 @@ export function SeatAlertToggle({ sectionId, on }: { sectionId: string; on: bool
           type="checkbox"
           checked={checked}
           disabled={pending}
-          onChange={() => form.current?.requestSubmit()}
+          onChange={() => {
+            form.current?.requestSubmit(); // reads the hidden "on" value as it is now
+            setOptimistic(!checked);
+          }}
           className="h-3.5 w-3.5 accent-brand-600"
         />
         🔔 Notify me when a spot opens

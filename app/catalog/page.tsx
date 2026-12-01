@@ -265,7 +265,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
             </div>
           </div>
 
-          <fieldset className="md:col-span-6">
+          <fieldset className="md:col-span-4">
             <legend className="label">Days (class meets only on these)</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {[
@@ -290,30 +290,33 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
               ))}
             </div>
           </fieldset>
-        </div>
 
-        <div className="mt-3 grid gap-3 md:grid-cols-12">
-          <div className="md:col-span-3">
-            <label className="label" htmlFor="from">
-              Starts no earlier than
-            </label>
-            <input id="from" name="from" type="time" defaultValue={sp.from ? one(sp.from) : ""} className="input" />
-          </div>
-          <div className="md:col-span-3">
-            <label className="label" htmlFor="to">
-              Ends no later than
-            </label>
-            <input id="to" name="to" type="time" defaultValue={sp.to ? one(sp.to) : ""} className="input" />
-          </div>
-          <div className="md:col-span-3">
-            <label className="label" htmlFor="at">
-              Starts at (exact time)
-            </label>
-            <input id="at" name="at" type="time" defaultValue={sp.at ? one(sp.at) : ""} className="input" />
-          </div>
-          <p className="self-end text-xs leading-snug text-ink-500 md:col-span-3">
-            Use the range, an exact start time, or both. Classes with no meeting time listed are left out.
-          </p>
+          <fieldset className="md:col-span-2">
+            <legend className="label">Time</legend>
+            <div className="grid grid-cols-2 gap-1">
+              <input
+                id="from"
+                name="from"
+                type="time"
+                defaultValue={sp.from ? one(sp.from) : ""}
+                className="input time-compact"
+                aria-label="Starts no earlier than"
+                title="Classes start no earlier than this"
+              />
+              <input
+                name="to"
+                type="time"
+                defaultValue={sp.to ? one(sp.to) : ""}
+                className="input time-compact"
+                aria-label="Ends no later than"
+                title="Classes end no later than this"
+              />
+            </div>
+            <div className="mt-0.5 grid grid-cols-2 gap-1 text-[10px] text-ink-400">
+              <span>starts</span>
+              <span>ends</span>
+            </div>
+          </fieldset>
         </div>
 
         {areas.length > 0 && (

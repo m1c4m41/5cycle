@@ -258,7 +258,6 @@ body {
   background-attachment: fixed;
   background-repeat: no-repeat;
 }
-:root[data-theme="dark"] .card,
 :root[data-theme="dark"] header.sticky {
   backdrop-filter: blur(12px);
 }
@@ -273,6 +272,17 @@ body {
 :root[data-theme="dark"] .btn-primary,
 :root[data-theme="dark"] .btn-danger { color: #fff; }
 :root[data-theme="dark"] img[src$="logo-5.png"] { filter: brightness(1.15); }
+
+/* Compact time fields (catalog Time filter): no clock icon, so "09:00 AM" fits the narrow column. */
+input.time-compact::-webkit-calendar-picker-indicator {
+  display: none;
+}
+input.time-compact {
+  min-width: 0;
+  padding-left: 0.4rem;
+  padding-right: 0.2rem;
+  font-size: 11px;
+}
 
 /* Reusable component classes */
 @layer components {

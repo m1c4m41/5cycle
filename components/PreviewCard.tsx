@@ -2,7 +2,7 @@
 /** Wraps a catalog class card: clicking the card (not its buttons or links)
  *  toggles a shaded preview of it on the weekly grid. */
 import type { ReactNode } from "react";
-import { useCatalogGridOptional } from "@/components/CatalogGridProvider";
+import { usePreviewFlag, usePreviewToggle } from "@/components/CatalogGridProvider";
 import type { GridSection } from "@/lib/grid-blocks";
 import { cn } from "@/lib/util";
 
@@ -18,8 +18,9 @@ export function PreviewCard({
   enabled?: boolean;
   children: ReactNode;
 }) {
-  const grid = useCatalogGridOptional();
-  const on = !!grid?.previews[section.id] && !inPlan;
+  const toggle = usePreviewToggle();
+  const flagged = usePreviewFlag(section.id);
+  const on = flagged && !inPlan;
   const canPreview = enabled && !inPlan && section.meetings.length > 0;
   return (
     <div
@@ -30,10 +31,10 @@ export function PreviewCard({
       )}
       title={canPreview ? (on ? "Click to remove the preview from your grid" : "Click to preview on your grid") : undefined}
       onClick={(e) => {
-        if (!grid || !canPreview) return;
+        if (!toggle || !canPreview) return;
         // Leave links, buttons, form fields and the dropdown alone.
         if ((e.target as HTMLElement).closest("a, button, input, select, textarea, label, summary, details")) return;
-        grid.togglePreview(section);
+        toggle(section);
       }}
     >
       {children}

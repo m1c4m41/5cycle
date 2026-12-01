@@ -139,7 +139,7 @@ export async function toggleSeatAlertAction(_prev: ActionState, fd: FormData): P
       return { ok: false, error: "This class has open seats right now." };
   }
   await setSeatAlert(user.id, sectionId, on);
-  revalidateSchedule();
+  revalidatePath("/planner"); // only the planner shows this checkbox — no need to refresh every schedule page
   return { ok: true, notice: on ? "We'll alert you when a spot opens." : "Alert turned off." };
 }
 
