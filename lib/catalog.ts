@@ -258,7 +258,23 @@ const SORTS: Record<string, string> = {
   perm: "s.perm_count DESC, s.department ASC",
 };
 
-export async function searchSections(q: CatalogQuery): Promise<{ rows: Section[]; total: number }> {
+/**
+ * Same results as before, but identical searches are answered from the
+ * cross-request cache instead of re-scanning the term's sections each time
+ * (every filter change and every "load more" used to re-read thousands of
+ * rows). The catalog only changes on sync, which revalidates CATALOG_TAG; the
+ * short TTL is a backstop for syncs outside a request.
+ */
+const cachedSearch = unstable_cache(
+  (qJson: string) => searchSectionsUncached(JSON.parse(qJson) as CatalogQuery),
+  ["catalog-search-v1"],
+  { tags: ["catalog"], revalidate: 120 },
+);
+export function searchSections(q: CatalogQuery): Promise<{ rows: Section[]; total: number }> {
+  return cachedSearch(JSON.stringify(q));
+}
+
+async function searchSectionsUncached(q: CatalogQuery): Promise<{ rows: Section[]; total: number }> {
   const { where, params } = buildWhere(q);
   const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
   const limit = Math.min(q.limit ?? PAGE_DEFAULT, PAGE_MAX);

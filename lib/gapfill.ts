@@ -8,6 +8,7 @@
  * codes, meeting times) so the whole term can be scanned without hydrating
  * thousands of sections; only the winners are hydrated at the end.
  */
+import { unstable_cache } from "next/cache";
 import { all } from "./db";
 import { getSectionsByIds, THESIS_TITLE_RE } from "./catalog";
 import { enrolledSections } from "./schedule";
@@ -22,6 +23,45 @@ import {
 import { isPinnedPlan } from "./plan-status";
 import { overlaps } from "./util";
 import type { Meeting, RequirementGroup, RequirementSet, Section, SectionRow } from "./types";
+
+// Three separate entries: each stays well under the cache's 2 MB item limit.
+const cacheOpts = { tags: ["catalog"], revalidate: 300 };
+const termRows = unstable_cache(
+  (term: string) =>
+    all<SectionRow>(
+      `SELECT id, term_id, department, course_number, suffix, affiliation, section_number, half,
+              code_string, course_code, title, '' AS description, school, credits, perm_count,
+              seats_total, seats_filled, status, start_date, end_date, potential_error, '' AS search
+       FROM sections WHERE term_id = ?`,
+      [term],
+    ),
+  ["gap-rows-v1"],
+  cacheOpts,
+);
+const termAreas = unstable_cache(
+  (term: string) =>
+    all<{ section_id: string; code: string }>(
+      `SELECT sa.section_id AS section_id, sa.area_code AS code
+       FROM section_areas sa JOIN sections s ON s.id = sa.section_id WHERE s.term_id = ?`,
+      [term],
+    ),
+  ["gap-areas-v1"],
+  cacheOpts,
+);
+const termMeetings = unstable_cache(
+  (term: string) =>
+    all<{ section_id: string } & Meeting>(
+      `SELECT ss.section_id AS section_id, ss.days, ss.start_time, ss.end_time, ss.locations
+       FROM section_schedules ss JOIN sections s ON s.id = ss.section_id WHERE s.term_id = ?`,
+      [term],
+    ),
+  ["gap-meet-v1"],
+  cacheOpts,
+);
+async function termGapData(term: string) {
+  const [rows, areaRows, meetRows] = await Promise.all([termRows(term), termAreas(term), termMeetings(term)]);
+  return { rows, areaRows, meetRows };
+}
 
 /** "none": fits the schedule but fills no open requirement (listed after the ones that do). */
 export type NeedTier = "major" | "minor" | "ge" | "none";
@@ -96,26 +136,8 @@ export async function findGapFillers(
       if (!gp.satisfied) unmet.push({ set: p.set, group: gp.group });
     }
   const keep = new Set(keepIds.filter((id) => termPlanned.some((s) => s.id === id)));
-  // Term-wide light reads.
-  const [rows, areaRows, meetRows] = await Promise.all([
-    all<SectionRow>(
-      `SELECT id, term_id, department, course_number, suffix, affiliation, section_number, half,
-              code_string, course_code, title, '' AS description, school, credits, perm_count,
-              seats_total, seats_filled, status, start_date, end_date, potential_error, '' AS search
-       FROM sections WHERE term_id = ?`,
-      [term],
-    ),
-    all<{ section_id: string; code: string }>(
-      `SELECT sa.section_id AS section_id, sa.area_code AS code
-       FROM section_areas sa JOIN sections s ON s.id = sa.section_id WHERE s.term_id = ?`,
-      [term],
-    ),
-    all<{ section_id: string } & Meeting>(
-      `SELECT ss.section_id AS section_id, ss.days, ss.start_time, ss.end_time, ss.locations
-       FROM section_schedules ss JOIN sections s ON s.id = ss.section_id WHERE s.term_id = ?`,
-      [term],
-    ),
-  ]);
+  // Term-wide light reads (same for every student; cached until the next sync).
+  const { rows, areaRows, meetRows } = await termGapData(term);
   const areasBy = new Map<string, string[]>();
   for (const a of areaRows) (areasBy.get(a.section_id) ?? areasBy.set(a.section_id, []).get(a.section_id)!).push(a.code);
   const meetBy = new Map<string, Meeting[]>();
