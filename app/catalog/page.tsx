@@ -215,11 +215,11 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
           </div>
         </div>
 
-        {/* Campus | Credits (narrow) | Days (one line) | Time */}
-        <div className="mt-3 grid gap-3 md:grid-cols-[14rem_6.5rem_auto_9.5rem] md:justify-start md:gap-x-6">
+        {/* Campus (2 rows of 3) | Credits | Days (spread across the free space) | Time — fills the card */}
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_6.5rem_minmax(0,1fr)_auto] lg:gap-x-6">
           <fieldset>
             <legend className="label">Teaching campus</legend>
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
+            <div className="grid grid-cols-3 gap-x-3 gap-y-1">
               {SCHOOLS.map((s) => (
                 <label key={s.code} className="inline-flex items-center gap-1.5 text-sm">
                   <input
@@ -268,16 +268,16 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
 
           <fieldset>
             <legend className="label">Days (class meets only on these)</legend>
-            <div className="flex flex-wrap gap-x-3 gap-y-1 md:flex-nowrap md:whitespace-nowrap">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 lg:flex-nowrap lg:justify-between lg:gap-x-2 lg:whitespace-nowrap">
               {[
-                ["M", "Mon"],
-                ["T", "Tue"],
-                ["W", "Wed"],
-                ["R", "Thu"],
-                ["F", "Fri"],
-                ["S", "Sat"],
-                ["U", "Sun"],
-              ].map(([v, label]) => (
+                ["M", "Mon", "M"],
+                ["T", "Tue", "T"],
+                ["W", "Wed", "W"],
+                ["R", "Thu", "Th"],
+                ["F", "Fri", "F"],
+                ["S", "Sat", "Sa"],
+                ["U", "Sun", "Su"],
+              ].map(([v, label, short]) => (
                 <label key={v} className="inline-flex items-center gap-1.5 text-sm">
                   <input
                     type="checkbox"
@@ -286,7 +286,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                     defaultChecked={days.includes(v)}
                     className="h-3.5 w-3.5 accent-brand-600"
                   />
-                  {label}
+                  {/* Short letters on mid-size windows so all seven stay on one line. */}
+                  <span className="xl:hidden max-lg:hidden">{short}</span>
+                  <span className="hidden xl:inline max-lg:inline">{label}</span>
                 </label>
               ))}
             </div>
