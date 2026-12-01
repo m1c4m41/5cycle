@@ -18,6 +18,7 @@ import { InfiniteSections } from "@/components/InfiniteSections";
 import { SectionCards } from "@/components/SectionCards";
 import { GapCards } from "@/components/GapCards";
 import { hrefFor, list, num, one, cr, queryFromSp, clock, dayList, type SP } from "@/lib/catalog-params";
+import { TimeField } from "@/components/TimeField";
 import { AutoHideBar } from "@/components/AutoHideBar";
 import { LiveGrid } from "@/components/LiveGrid";
 import { PreviewCard } from "@/components/PreviewCard";
@@ -215,8 +216,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
           </div>
         </div>
 
-        {/* Campus (2 rows of 3) | Credits | Days (spread across the free space) | Time — fills the card */}
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_6.5rem_minmax(0,1fr)_auto] lg:gap-x-6">
+        {/* Campus (2 rows of 3) | Credits | Days (close together) | Time (takes the remaining width) */}
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-[auto_6.5rem_minmax(0,1fr)] md:gap-x-6 xl:grid-cols-[auto_6.5rem_auto_minmax(0,1fr)]">
           <fieldset>
             <legend className="label">Teaching campus</legend>
             <div className="grid grid-cols-3 gap-x-3 gap-y-1">
@@ -268,7 +269,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
 
           <fieldset>
             <legend className="label">Days (class meets only on these)</legend>
-            <div className="flex flex-wrap gap-x-3 gap-y-1 lg:flex-nowrap lg:justify-between lg:gap-x-2 lg:whitespace-nowrap">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 md:flex-nowrap md:whitespace-nowrap">
               {[
                 ["M", "Mon", "M"],
                 ["T", "Tue", "T"],
@@ -287,37 +288,18 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                     className="h-3.5 w-3.5 accent-brand-600"
                   />
                   {/* Short letters on mid-size windows so all seven stay on one line. */}
-                  <span className="xl:hidden max-lg:hidden">{short}</span>
-                  <span className="hidden xl:inline max-lg:inline">{label}</span>
+                  <span className="hidden md:inline xl:hidden">{short}</span>
+                  <span className="md:hidden xl:inline">{label}</span>
                 </label>
               ))}
             </div>
           </fieldset>
 
-          <fieldset>
-            <legend className="label">Time</legend>
-            <div className="grid grid-cols-2 gap-1">
-              <input
-                id="from"
-                name="from"
-                type="time"
-                defaultValue={sp.from ? one(sp.from) : ""}
-                className="input time-compact"
-                aria-label="Starts no earlier than"
-                title="Classes start no earlier than this"
-              />
-              <input
-                name="to"
-                type="time"
-                defaultValue={sp.to ? one(sp.to) : ""}
-                className="input time-compact"
-                aria-label="Ends no later than"
-                title="Classes end no later than this"
-              />
-            </div>
-            <div className="mt-0.5 grid grid-cols-2 gap-1 text-[10px] text-ink-400">
-              <span>starts</span>
-              <span>ends</span>
+          <fieldset className="min-w-0 sm:col-span-2 md:col-span-3 xl:col-span-1">
+            <legend className="label">Time (class starts after · ends before)</legend>
+            <div className="grid max-w-md grid-cols-2 gap-3 xl:max-w-lg">
+              <TimeField name="from" defaultValue={sp.from ? one(sp.from) : ""} ariaLabel="Starts no earlier than" caption="starts" />
+              <TimeField name="to" defaultValue={sp.to ? one(sp.to) : ""} ariaLabel="Ends no later than" caption="ends" />
             </div>
           </fieldset>
         </div>
