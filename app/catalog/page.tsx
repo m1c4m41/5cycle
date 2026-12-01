@@ -216,7 +216,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
         </div>
 
         {/* Campus | Credits (narrow) | Days (one line) | Time */}
-        <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,14rem)_6.5rem_minmax(0,1fr)_9.5rem]">
+        <div className="mt-3 grid gap-3 md:grid-cols-[14rem_6.5rem_auto_9.5rem] md:justify-start md:gap-x-6">
           <fieldset>
             <legend className="label">Teaching campus</legend>
             <div className="flex flex-wrap gap-x-3 gap-y-1">
