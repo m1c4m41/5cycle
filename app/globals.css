@@ -42,6 +42,11 @@ html {
   scroll-behavior: smooth;
 }
 
+/* "Not now" on the verify-email banner hides it for this tab. */
+html[data-verify-dismissed] .verify-banner {
+  display: none;
+}
+
 /* ------------------- school-tinted backgrounds -------------------------
    A signed-in student sees the app in their home school's color: the page
    background (ink-50) takes the stronger tint, the white surfaces (cards,

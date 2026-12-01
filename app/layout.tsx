@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
+import { VerifyBanner } from "@/components/VerifyBanner";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { BackMarker } from "@/components/BackMarker";
@@ -29,7 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('5c-theme');if(t!=='light'&&t!=='dark'){var m=document.cookie.match(/(?:^|;\\s*)5c-theme=(light|dark)/);t=m?m[1]:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}document.documentElement.dataset.theme=t}catch(e){}",
+              "try{var t=localStorage.getItem('5c-theme');if(t!=='light'&&t!=='dark'){var m=document.cookie.match(/(?:^|;\\s*)5c-theme=(light|dark)/);t=m?m[1]:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}document.documentElement.dataset.theme=t}catch(e){}try{if(sessionStorage.getItem('5c-verify-dismissed')==='1')document.documentElement.dataset.verifyDismissed='1'}catch(e){}",
           }}
         />
       </head>
@@ -39,6 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ScrollKeeper />
         </Suspense>
         <Nav />
+        <VerifyBanner />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
         <footer className="mt-12 border-t border-ink-200 bg-white">
           <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-ink-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
