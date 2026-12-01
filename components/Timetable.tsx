@@ -39,6 +39,9 @@ function accent(code: string) {
   return SCHOOL_BY_CODE[code]?.accent ?? "var(--color-brand-600)";
 }
 
+/** A bright, unmistakable colour for the class being previewed (not any campus's colour). */
+const PREVIEW = "#e11dd0";
+
 function Block({ b, axis, ghost, conflict }: { b: GridBlock; axis: Axis; ghost?: boolean; conflict?: boolean }) {
   const top = offsetIn(axis, b.start);
   const bottom = offsetIn(axis, b.end);
@@ -59,16 +62,16 @@ function Block({ b, axis, ghost, conflict }: { b: GridBlock; axis: Axis; ghost?:
         height: `${height}px`,
         left,
         width,
-        borderColor: conflict ? "#d97706" : color,
+        borderColor: conflict ? "#d97706" : ghost ? PREVIEW : color,
         background: ghost
-          ? `repeating-linear-gradient(135deg, color-mix(in srgb, ${color} 22%, transparent) 0 6px, color-mix(in srgb, ${color} 10%, transparent) 6px 12px)`
+          ? `repeating-linear-gradient(135deg, color-mix(in srgb, ${PREVIEW} 55%, transparent) 0 6px, color-mix(in srgb, ${PREVIEW} 32%, transparent) 6px 12px)`
           : `color-mix(in srgb, ${color} 14%, var(--app-surface))`,
         color: "var(--color-ink-900)",
-        ...(ghost ? { opacity: 0.92 } : {}),
+        ...(ghost ? { boxShadow: `0 0 0 3px color-mix(in srgb, ${PREVIEW} 35%, transparent), 0 0 14px color-mix(in srgb, ${PREVIEW} 55%, transparent)` } : {}),
       }}
       title={`${b.section.code_string} — ${b.section.title} (${secondsTo12h(b.start)}–${secondsTo12h(b.end)})`}
     >
-      <div className="truncate font-semibold" style={{ color: `color-mix(in srgb, ${color} var(--accent-lift, 100%), white)` }}>
+      <div className="truncate font-semibold" style={{ color: ghost ? "var(--color-ink-900)" : `color-mix(in srgb, ${color} var(--accent-lift, 100%), white)` }}>
         {ghost && <span aria-hidden>👁 </span>}
         {conflict && !ghost && <span aria-hidden title="Overlaps another class">⚠ </span>}
         {b.section.department} {String(b.section.course_number).padStart(3, "0")}
