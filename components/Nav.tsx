@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/planner", label: "Planner" },
   { href: "/requirements", label: "Checklist" },
   { href: "/professors", label: "Professors" },
+  { href: "/feedback", label: "Feedback" },
 ];
 
 export async function Nav() {

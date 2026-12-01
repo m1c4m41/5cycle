@@ -11,6 +11,8 @@ import { SCHOOLS } from "@/lib/constants";
 import { all } from "@/lib/db";
 import { PERM_TEMPLATES } from "@/lib/perm";
 import { adminSnapshot } from "@/lib/read";
+import { moderateFeedbackForm } from "@/actions/feedback";
+import { ago, listFeedbackForAdmin } from "@/lib/feedback";
 import { currentUser } from "@/lib/session";
 import { isUnauthorized, type ActionState } from "@/lib/server";
 import { schoolShort } from "@/lib/util";
@@ -204,6 +206,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const rmpCached = Number(snap.rmpCached);
   const instructors = Number(stats.instructors);
   const autoSync = await getAutoSyncStatus();
+  const feedbackPosts = await listFeedbackForAdmin();
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
@@ -236,6 +239,47 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {ok}
         </p>
       )}
+
+      {/* ------------------------------ feedback ----------------------------- */}
+      <section id="feedback" className="card card-pad space-y-3">
+        <div>
+          <h2 className="text-sm font-bold text-ink-900">Feedback board</h2>
+          <p className="mt-1 text-sm text-ink-600">
+            Mark an idea <strong>added</strong> once it ships (it moves to the checked-off section), hide or delete
+            anything inappropriate. Reported posts are listed first; three reports hide a post automatically.
+          </p>
+        </div>
+        <form action={moderateFeedbackForm} className="space-y-3">
+          <TokenField />
+          {feedbackPosts.length === 0 ? (
+            <p className="text-sm text-ink-500">No posts yet.</p>
+          ) : (
+            <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200">
+              {feedbackPosts.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-ink-900">
+                      {p.title}{" "}
+                      <span className="chip border-ink-200 bg-ink-50 text-ink-600">{p.status}</span>{" "}
+                      <span className="text-xs font-normal text-ink-500">
+                        ▲ {p.votes} · {p.reports} report{p.reports === 1 ? "" : "s"} · {ago(p.created_at)}
+                      </span>
+                    </p>
+                    <p className="line-clamp-2 text-xs text-ink-600">{p.body}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1 text-xs">
+                    {p.status !== "added" && <button name="op" value={`added|${p.id}`} className="btn-secondary px-2 py-1 text-xs">✓ Added</button>}
+                    {p.status !== "open" && <button name="op" value={`open|${p.id}`} className="btn-secondary px-2 py-1 text-xs">Reopen</button>}
+                    {p.status !== "hidden" && <button name="op" value={`hidden|${p.id}`} className="btn-secondary px-2 py-1 text-xs">Hide</button>}
+                    {p.reports > 0 && <button name="op" value={`clear|${p.id}`} className="btn-secondary px-2 py-1 text-xs">Clear reports</button>}
+                    <button name="op" value={`delete|${p.id}`} className="btn-danger px-2 py-1 text-xs">Delete</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </form>
+      </section>
 
       {/* --------------------------- 1. catalog sync ------------------------- */}
       <section className="card card-pad space-y-4">

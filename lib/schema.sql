@@ -287,6 +287,31 @@ CREATE TABLE IF NOT EXISTS experience_hours (
 );
 CREATE INDEX IF NOT EXISTS ix_experience_user ON experience_hours(user_id);
 
+-- Feedback board: anonymous feature requests with upvotes. user_id is kept only for
+-- rate limits and "delete my post"; it is never shown. status: open | added | hidden.
+CREATE TABLE IF NOT EXISTS feedback_posts (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT REFERENCES users(id) ON DELETE SET NULL,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'open',
+  created_at TEXT NOT NULL,
+  added_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_feedback_status ON feedback_posts(status, created_at);
+CREATE TABLE IF NOT EXISTS feedback_votes (
+  post_id    TEXT NOT NULL REFERENCES feedback_posts(id) ON DELETE CASCADE,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (post_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS feedback_reports (
+  post_id    TEXT NOT NULL REFERENCES feedback_posts(id) ON DELETE CASCADE,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (post_id, user_id)
+);
+
 -- Forgot-password codes, keyed by the account email.
 CREATE TABLE IF NOT EXISTS password_resets (
   email      TEXT PRIMARY KEY,
