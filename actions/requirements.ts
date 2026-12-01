@@ -215,3 +215,28 @@ export async function setAbroadAction(fd: FormData): Promise<void> {
     ),
   );
 }
+
+/**
+ * Study-abroad menu on the Course schedule. Form fields: `shown` (every term the menu listed),
+ * `abroad` (the ticked ones), next. Terms that were listed are switched on or off to match;
+ * terms the menu didn't list are left alone.
+ */
+export async function setAbroadTermsAction(fd: FormData): Promise<void> {
+  assertActionsEnabled();
+  const user = await userOrRedirect();
+  const next = formStr(fd, "next") || "/planner";
+  const ok = (id: string) => /^(FA|SP|SU)\d{4}$/.test(id);
+  const shown = fd.getAll("shown").map(String).filter(ok);
+  const on = new Set(fd.getAll("abroad").map(String).filter(ok));
+  for (const id of shown) await setAbroadFlag(user.id, id, on.has(id));
+  revalidateSchedule();
+  redirect(
+    withNotice(
+      next,
+      "ok",
+      on.size
+        ? `Study abroad: ${[...on].sort().map((t) => termLabel(t)).join(", ")}.`
+        : "No terms are marked as study abroad.",
+    ),
+  );
+}

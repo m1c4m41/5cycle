@@ -24,7 +24,6 @@ import { academicYearOf } from "@/lib/academic-year";
 import { SeatAlertToggle } from "@/components/SeatAlertToggle";
 import { alertSectionIds } from "@/lib/notify";
 import { StatusSelect } from "@/components/StatusSelect";
-import { AbroadPicker } from "@/components/AbroadPicker";
 import { CourseHistory, type HistoryCourse } from "@/components/CourseHistory";
 import { Timetable } from "@/components/Timetable";
 import { TermSelect } from "@/components/TermSelect";
@@ -156,15 +155,6 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     new Set([...(manualTerm ? [manualTerm] : []), term, ...(ay ? [ay.termIds[2]] : []), ...abroadMap.keys()].filter(Boolean)),
   ).sort((a, b) => termSortKey(a) - termSortKey(b));
   const abroadTerms = [...abroadMap.keys()].sort((a, b) => termSortKey(a) - termSortKey(b));
-  // Terms a student can mark as abroad: fall / spring / summer, a few years either
-  // side of today, whether or not the catalog has published them yet.
-  const abroadOptions = (() => {
-    const base = Number((/\d{4}/.exec(liveTerm) ?? [String(new Date().getFullYear())])[0]);
-    const out: { id: string; label: string }[] = [];
-    for (let y = base - 2; y <= base + 4; y++)
-      for (const t of ["SP", "SU", "FA"]) out.push({ id: `${t}${y}`, label: termLabel(`${t}${y}`) });
-    return out;
-  })();
   // Everything the student has taken / planned, across every term, for the
   // four-year course schedule.
   const history: HistoryCourse[] = [
@@ -287,14 +277,6 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               Add courses
             </Link>
           </form>
-          {user && (
-            <AbroadPicker
-              options={abroadOptions}
-              marked={abroadTerms.map((id) => ({ id, label: termLabel(id) }))}
-              defaultTerm={term}
-              next={selfHref}
-            />
-          )}
         </div>
       </header>
 
@@ -445,9 +427,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             <h2 className="text-lg font-bold">Enter Course Manually</h2>
             <p className="max-w-3xl text-xs leading-relaxed text-ink-500">
               For classes that aren&apos;t in the catalog: a summer class, transfer credit, or a
-              create-your-own designation. Studying abroad? Tick “studying abroad” at the top of
-              the planner and pick the term — it gets a 🌍 label in your course schedule — then
-              type that term&apos;s classes here.
+              create-your-own designation. Studying abroad? Use the “🌍 Study abroad” menu on the Course
+              schedule to mark the term — it gets a 🌍 label there — then type that term&apos;s
+              classes here.
             </p>
           </div>
           <input type="hidden" name="next" value={selfHref} />
