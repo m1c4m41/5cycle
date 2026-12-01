@@ -13,6 +13,7 @@ import {
   saveCourseCounting,
 } from "@/actions/requirements";
 import { WhatIf } from "@/components/WhatIf";
+import { AbroadMenu, type AbroadGroup } from "@/components/AbroadMenu";
 import { ScrollOnMount } from "@/components/ScrollOnMount";
 import { isPinnedPlan } from "@/lib/plan-status";
 import { EnrollButton } from "@/components/EnrollButton";
@@ -155,6 +156,18 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     new Set([...(manualTerm ? [manualTerm] : []), term, ...(ay ? [ay.termIds[2]] : []), ...abroadMap.keys()].filter(Boolean)),
   ).sort((a, b) => termSortKey(a) - termSortKey(b));
   const abroadTerms = [...abroadMap.keys()].sort((a, b) => termSortKey(a) - termSortKey(b));
+  // Terms the Study abroad menu offers: school years from two back to four ahead, published or not.
+  const abroadGroups: AbroadGroup[] = (() => {
+    const m = /^(FA|SP|SU)(\d{4})$/.exec(liveTerm);
+    const start = m ? (m[1] === "FA" ? Number(m[2]) : Number(m[2]) - 1) : new Date().getFullYear();
+    const out: AbroadGroup[] = [];
+    for (let y = start - 2; y <= start + 4; y++)
+      out.push({
+        label: `${y}–${String(y + 1).slice(2)}`,
+        terms: [`FA${y}`, `SP${y + 1}`, `SU${y + 1}`].map((id) => ({ id, label: termLabel(id) })),
+      });
+    return out;
+  })();
   // Everything the student has taken / planned, across every term, for the
   // four-year course schedule.
   const history: HistoryCourse[] = [
@@ -277,6 +290,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               Add courses
             </Link>
           </form>
+          {user && <AbroadMenu groups={abroadGroups} marked={abroadTerms} next={selfHref} />}
         </div>
       </header>
 

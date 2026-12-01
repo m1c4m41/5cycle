@@ -36,7 +36,7 @@ export function AbroadMenu({ groups, marked, next }: { groups: AbroadGroup[]; ma
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="true"
-        className="btn-secondary px-3 py-1 text-xs"
+        className="btn-secondary"
       >
         🌍 Study abroad{marked.length > 0 ? ` (${marked.length})` : ""} ▾
       </button>

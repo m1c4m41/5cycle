@@ -6,7 +6,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { removeManualCourseAction } from "@/actions/requirements";
-import { AbroadMenu, type AbroadGroup } from "@/components/AbroadMenu";
 import { cn, termLabel } from "@/lib/util";
 
 export type HistoryCourse = {
@@ -108,10 +107,6 @@ export function CourseHistory({
   const rows: number[] = [];
   for (let y = first; y <= last; y++) rows.push(y);
 
-  const abroadGroups: AbroadGroup[] = rows.map((y) => ({
-    label: `${y}–${String(y + 1).slice(2)}`,
-    terms: [`FA${y}`, `SP${y + 1}`, `SU${y + 1}`].map((id) => ({ id, label: termLabel(id) })),
-  }));
   const cellTerm = (y: number, season: string) => (season === "FA" ? `FA${y}` : `${season}${y + 1}`);
   const cur = currentTerm ? termKey(currentTerm) : 0;
   const synced = new Set(syncedTerms);
@@ -120,10 +115,7 @@ export function CourseHistory({
   return (
     <section aria-label="Course schedule" className="card card-pad space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <h2 className="text-lg font-bold">Course schedule</h2>
-          <AbroadMenu groups={abroadGroups} marked={abroadTerms} next={next} />
-        </div>
+        <h2 className="text-lg font-bold">Course schedule</h2>
         <p className="text-xs text-ink-500">
           {courses.length} course{courses.length === 1 ? "" : "s"} · {cr(totalCredits)} credits ·{" "}
           <span className="text-emerald-700">✓ = past term</span> ·{" "}
