@@ -24,6 +24,11 @@ export type TrackSet = {
   name: string;
   notes: string;
   groups: TrackGroup[];
+  /** Defaults: school "CG" (all campuses), kind "track". Self-designed majors set both. */
+  school?: string;
+  kind?: "track" | "major";
+  source?: string;
+  verified?: boolean;
 };
 
 const title = (...keywords: string[]): Matcher => ({ type: "title", keywords });

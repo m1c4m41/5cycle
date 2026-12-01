@@ -9,6 +9,7 @@ import { get } from "@/lib/db";
 import { TrackSelect } from "@/components/TrackSelect";
 import type { RequirementSet } from "@/lib/types";
 import { schoolName, schoolShort, termLabel } from "@/lib/util";
+import { MajorPicker } from "@/components/MajorPicker";
 import {
   cancelEmailChangeForm,
   changePasswordForm,
@@ -272,18 +273,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <label className="label" htmlFor="majorId">
               Major
             </label>
-            <select id="majorId" name="majorId" defaultValue={v("majorId", user.major_id ?? "")} className="input">
-              <option value="">Undeclared / not listed</option>
-              {majorGroups.map((g) => (
-                <optgroup key={`m-${g.code}`} label={g.label}>
-                  {g.sets.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <MajorPicker name="majorId" groups={majorGroups} homeSchool={campus} defaultValue={v("majorId", user.major_id ?? "")} noneLabel="Undeclared / not listed" />
             <p className="mt-1 text-xs text-ink-500">
               {majors.length} major programs defined
               {campus ? ` · ${majors.filter((m) => m.school === campus).length} at ${schoolShort(campus)}, listed first` : ""}
@@ -295,23 +285,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <label className="label" htmlFor="major2Id">
               Second major (double major)
             </label>
-            <select
-              id="major2Id"
-              name="major2Id"
-              defaultValue={v("major2Id", user.major2_id ?? "")}
-              className="input"
-            >
-              <option value="">No second major</option>
-              {majorGroups.map((g) => (
-                <optgroup key={`m2-${g.code}`} label={g.label}>
-                  {g.sets.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <MajorPicker name="major2Id" groups={majorGroups} homeSchool={campus} defaultValue={v("major2Id", user.major2_id ?? "")} noneLabel="No second major" />
             <p className="mt-1 text-xs text-ink-500">
               Double majoring? Pick the second program here and the checklist tracks both sets of
               requirements — one box per program, each with its own progress.

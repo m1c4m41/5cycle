@@ -101,6 +101,8 @@ export type Matcher =
     }
   /** Anything (used for 'free elective' style groups) */
   | { type: "any"; schools?: SchoolCode[] }
+  /** A course-number band in any department, e.g. upper-level = 100+ */
+  | { type: "level"; min?: number; max?: number; schools?: SchoolCode[] }
   /** Free text title match, for 'a course addressing X' style rules */
   | { type: "titleKeyword"; keywords: string[] }
   /** Match against the course TITLE only (descriptions mention other subjects). */

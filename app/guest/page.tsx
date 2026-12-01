@@ -9,6 +9,7 @@ import { safeNext } from "@/lib/server";
 import { schoolShort, termLabel } from "@/lib/util";
 import { guestStartForm } from "@/actions/form";
 import type { RequirementSet } from "@/lib/types";
+import { MajorPicker } from "@/components/MajorPicker";
 
 export const dynamic = "force-dynamic";
 
@@ -93,18 +94,7 @@ export default async function GuestPage({ searchParams }: { searchParams: Promis
             <label className="label" htmlFor="majorId">
               Major <span className="font-normal normal-case text-ink-400">(optional)</span>
             </label>
-            <select id="majorId" name="majorId" defaultValue={v("majorId")} className="input">
-              <option value="">Undeclared / not listed</option>
-              {majorGroups.map((g) => (
-                <optgroup key={`m-${g.code}`} label={g.label}>
-                  {g.sets.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <MajorPicker name="majorId" groups={majorGroups} homeSchool={school} defaultValue={v("majorId")} noneLabel="Undeclared / not listed" />
           </div>
           <div>
             <label className="label" htmlFor="minorId">

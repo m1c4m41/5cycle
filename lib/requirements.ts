@@ -38,6 +38,9 @@ import type {
 import { schoolShort, termLabel as termLabelOf } from "./util";
 import { applySequenceOverrides } from "./sequences";
 import { PREHEALTH_SETS } from "./prehealth";
+import { SELF_DESIGNED_SETS } from "./selfdesigned";
+
+const BUILTIN_SETS = [...PREHEALTH_SETS, ...SELF_DESIGNED_SETS];
 import {
   boxSection,
   pairKey,
@@ -107,6 +110,12 @@ export function matchSection(m: Matcher, s: Section): boolean {
     }
     case "any":
       return m.schools?.length ? m.schools.includes(s.school) : true;
+    case "level": {
+      if (typeof m.min === "number" && s.course_number < m.min) return false;
+      if (typeof m.max === "number" && s.course_number > m.max) return false;
+      if (m.schools?.length && !m.schools.includes(s.school)) return false;
+      return true;
+    }
     case "title": {
       const t = s.title.toLowerCase();
       return m.keywords.some((k) => t.includes(k.toLowerCase()));
@@ -317,16 +326,16 @@ let builtinReady: Promise<void> | null = null;
 export function ensureBuiltinSets(): Promise<void> {
   builtinReady ??= (async () => {
     // Skip all writes when the definitions in code match what's stored.
-    const version = crypto.createHash("sha1").update(JSON.stringify(PREHEALTH_SETS)).digest("hex");
+    const version = crypto.createHash("sha1").update(JSON.stringify(BUILTIN_SETS)).digest("hex");
     const stored = await get<{ value: string }>("SELECT value FROM meta WHERE key = 'builtin_sets_version'");
     if (stored?.value === version) return;
-    for (const t of PREHEALTH_SETS) {
+    for (const t of BUILTIN_SETS) {
       await run(
         `INSERT INTO requirement_sets(id, school, kind, name, notes, source, verified)
-         VALUES(?,?,?,?,?,?,0)
+         VALUES(?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET school=excluded.school, kind=excluded.kind, name=excluded.name,
-           notes=excluded.notes, source=excluded.source`,
-        [t.id, "CG", "track", t.name, t.notes, "lib/prehealth.ts"],
+           notes=excluded.notes, source=excluded.source, verified=excluded.verified`,
+        [t.id, t.school ?? "CG", t.kind ?? "track", t.name, t.notes, t.source ?? "lib/prehealth.ts", t.verified ? 1 : 0],
       );
       await tx(async () => {
         // Upsert (never delete-and-recreate) so students' pinned boxes survive an edit.
@@ -765,6 +774,7 @@ function ruleEnforcesMin(m: Matcher, min: number): boolean {
   if (!m) return false;
   switch (m.type) {
     case "department":
+    case "level":
       return typeof m.min === "number" && m.min >= min;
     case "course": {
       const ns = (m.codes ?? []).map(codeNumber).filter((n): n is number => n != null);
