@@ -119,6 +119,8 @@ export function CourseHistory({
         <p className="text-xs text-ink-500">
           {courses.length} course{courses.length === 1 ? "" : "s"} · {cr(totalCredits)} credits ·{" "}
           <span className="text-emerald-700">✓ = past term</span> ·{" "}
+          <span className="rounded border border-ink-400 px-1">solid</span> added ·{" "}
+          <span className="rounded border border-dashed border-amber-500 px-1">dashed</span> planned ·{" "}
           <Link href="/requirements" className="link">
             See how they count in your checklist →
           </Link>
@@ -173,7 +175,12 @@ export function CourseHistory({
                       ) : (
                         <ul className="space-y-1">
                           {here.map((c) => (
-                            <li key={c.id} className={cn("leading-snug", isPlan(c) && "rounded border border-dashed border-ink-300 px-1")} title={`${c.code} — ${c.title}`}>
+                            <li key={c.id} className={cn(
+                                "rounded-md border px-1.5 py-1 leading-snug",
+                                isPlan(c)
+                                  ? "border-dashed border-amber-500 bg-amber-50/60" // planned: not a real class yet
+                                  : "border-solid border-ink-400 bg-white shadow-sm", // added: in your plan or taken
+                              )} title={`${c.code} — ${c.title}`}>
                               {past && !isPlan(c) && <span className="mr-0.5 text-emerald-700">✓</span>}
                               {c.glyph && <span aria-hidden>{c.glyph} </span>}{isPlan(c) && <span className="mr-1 text-[10px] font-semibold uppercase text-ink-500">plan</span>}
                               <span className="font-semibold text-ink-800">{c.manual ? c.title : c.code}</span>
