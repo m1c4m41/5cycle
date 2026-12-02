@@ -33,7 +33,11 @@ export function PreviewCard({
       onClick={(e) => {
         if (!toggle || !canPreview) return;
         // Leave links, buttons, form fields and the dropdown alone.
-        if ((e.target as HTMLElement).closest("a, button, input, select, textarea, label, summary, details")) return;
+        const t = e.target as HTMLElement;
+        if (t.closest("a, button, input, select, textarea, label, summary")) return;
+        // The dropdown stretches across the card: its empty space counts as card space
+        // while closed; once open, clicks inside it (selecting text, etc.) are left alone.
+        if ((t.closest("details") as HTMLDetailsElement | null)?.open) return;
         toggle(section);
       }}
     >
