@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
 import { VerifyBanner } from "@/components/VerifyBanner";
@@ -7,6 +8,9 @@ import { Suspense } from "react";
 import { BackMarker } from "@/components/BackMarker";
 import { ScrollKeeper } from "@/components/ScrollKeeper";
 import { currentUser } from "@/lib/session";
+
+// Course codes, times and other "course" text use Inter (see --font-mono in globals.css).
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
   title: {
@@ -24,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const saved = (await cookies()).get("5c-theme")?.value;
   const theme = saved === "dark" || saved === "light" ? saved : undefined;
   return (
-    <html lang="en" data-theme={theme} data-school={user?.school ? user.school.toLowerCase() : undefined} suppressHydrationWarning>
+    <html lang="en" className={inter.variable} data-theme={theme} data-school={user?.school ? user.school.toLowerCase() : undefined} suppressHydrationWarning>
       <head>
         {/* Before first paint: saved choice (localStorage / cookie), else the device's light / dark setting. */}
         <script
