@@ -2,6 +2,7 @@ import Link from "next/link";
 import { currentUser, isGuestUser } from "@/lib/session";
 import { unreadCount, latestUnreadId } from "@/lib/notify";
 import { BellLink } from "@/components/BellLink";
+import { NavTabs } from "@/components/NavTabs";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { GuestKeepAlive } from "@/components/GuestKeepAlive";
 import { logoutAction } from "@/actions/auth";
@@ -19,32 +20,20 @@ export async function Nav() {
   const user = await currentUser();
   const [unread, latestId] = user ? await Promise.all([unreadCount(user.id), latestUnreadId(user.id)]) : [0, null];
   return (
-    <header className="sticky top-0 z-30 border-b border-ink-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-        <Link
-          href="/"
-          aria-label="5Cycle home"
-          className="flex items-center gap-1.5 font-bold tracking-tight text-ink-900"
-        >
-          <img src="/logo-5.png" alt="" className="h-8 w-auto" />
+    <header className="sticky top-0 z-30 px-3 pb-1 pt-2 sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2">
+        <Link href="/" aria-label="5Cycle home" className="glass flex h-11 items-center gap-1.5 rounded-2xl px-3.5 font-bold tracking-tight text-ink-900">
+          <img src="/logo-5.png" alt="" className="h-7 w-auto" />
           <span aria-hidden="true" className="text-lg text-black">
             ycle
           </span>
         </Link>
 
-        <nav className="flex flex-wrap items-center gap-1 text-sm">
-          {LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className="rounded-lg px-2.5 py-1.5 font-medium text-ink-600 hover:bg-ink-100 hover:text-ink-900"
-            >
-              {l.label}
-            </Link>
-          ))}
-        </nav>
+        <div className="glass order-last flex h-11 w-full items-center overflow-x-auto rounded-2xl px-1.5 lg:order-none lg:w-auto lg:overflow-visible">
+          <NavTabs links={LINKS} />
+        </div>
 
-        <div className="ml-auto flex items-center gap-2 text-sm">
+        <div className="glass ml-auto flex h-11 items-center gap-2 rounded-2xl px-3 text-sm">
           <ThemeToggle />
           {user ? (
             <>

@@ -34,6 +34,7 @@ export function SeatsMeter({ s }: { s: Section }) {
     );
   }
   const left = Math.max(0, total - filled);
+  const over = Math.max(0, filled - total);
   const pct = Math.min(100, Math.round((filled / total) * 100));
   return (
     <span className="inline-flex items-center gap-1.5" title={`${filled}/${total} seats filled`}>
@@ -46,6 +47,14 @@ export function SeatsMeter({ s }: { s: Section }) {
       <span className={cn("text-xs tabular-nums", left === 0 ? "text-red-700" : "text-ink-600")}>
         {left === 0 ? "Full" : `${left} open`}
         <span className="hidden text-ink-400 sm:inline"> / {total}</span>
+        {over > 0 && (
+          <span
+            className="ml-1 font-semibold text-amber-700"
+            title={`${filled} registered for ${total} seats: ${over} over because of accepted perms`}
+          >
+            {filled}/{total} · +{over} over
+          </span>
+        )}
       </span>
     </span>
   );
