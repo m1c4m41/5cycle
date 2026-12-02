@@ -59,7 +59,7 @@ const FEATURES: { title: string; body: string; href: string; cta: string }[] = [
 /** Newest first. Plain wording: what changed and what it means for a student. */
 const UPDATES: { when: string; title: string; body: string }[] = [
   { when: "Dec 2026", title: "Verify your email", body: "Accounts get a short banner to confirm their email with a 6-digit code. Seat-opening emails only go to verified addresses." },
-  { when: "Nov 2026", title: "Dark mode with campus colors", body: "Flip the ☀️ / 🌙 slider in the top bar. Each campus gets its own glow — Pitzer orange, Scripps forest and sage, CMC burgundy, HMC slate and gold." },
+  { when: "Nov 2026", title: "Dark mode available", body: "Flip the ☀️ / 🌙 slider in the top bar." },
   { when: "Nov 2026", title: "What if", body: "Pin a class you haven’t chosen yet and see the striped progress it would add, with every requirement listed in 5C credits." },
   { when: "Nov 2026", title: "Find classes for empty slots", body: "Now one continuous list of everything that fits your schedule, requirement-fillers first and senior thesis classes last." },
   { when: "Nov 2026", title: "Pre-health tracks", body: "Pre-Med, Pre-Dental, Pre-PA and Pre-Nursing checklists, plus a log for clinical, volunteering and shadowing hours." },
