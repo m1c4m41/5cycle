@@ -64,6 +64,7 @@ export function CatalogGridProvider({ term, children }: { term: string; children
   const [previews, setPreviews] = useState<Record<string, GridSection>>({});
   const [hidden, setHidden] = useState<Set<string>>(new Set());
 
+  const previewsRef = useRef<Record<string, GridSection>>({});
   const storeRef = useRef<PreviewStore | null>(null);
   if (!storeRef.current) {
     const listeners = new Set<() => void>();
@@ -105,19 +106,18 @@ export function CatalogGridProvider({ term, children }: { term: string; children
     () => ({
       previews,
       togglePreview: (s) => {
-        // Flip the card's own flag at once (only that card re-renders), then update the grid state.
-        if (store.ids.has(s.id)) store.ids.delete(s.id);
-        else store.ids.add(s.id);
+        // One source of truth (the ref) decides on/off, so a click always flips the card.
+        const next = { ...previewsRef.current };
+        if (next[s.id]) delete next[s.id];
+        else next[s.id] = s;
+        previewsRef.current = next;
+        store.ids = new Set(Object.keys(next));
         store.listeners.forEach((fn) => fn());
-        setPreviews((p) => {
-          const next = { ...p };
-          if (next[s.id]) delete next[s.id];
-          else next[s.id] = s;
-          return next;
-        });
+        setPreviews(next);
       },
       clearPreviews: () => {
-        store.ids.clear();
+        previewsRef.current = {};
+        store.ids = new Set();
         store.listeners.forEach((fn) => fn());
         setPreviews({});
       },
@@ -139,14 +139,6 @@ export function CatalogGridProvider({ term, children }: { term: string; children
     [previews, hidden, persist, store],
   );
 
-  // The store mirrors `previews`; flipping it notifies only the cards whose flag changed.
-  useEffect(() => {
-    const prev = store.ids;
-    const next = new Set(Object.keys(previews));
-    store.ids = next;
-    const changed = [...prev].some((id) => !next.has(id)) || [...next].some((id) => !prev.has(id));
-    if (changed) store.listeners.forEach((fn) => fn());
-  }, [previews, store]);
   store.toggle = value.togglePreview;
   store.clear = value.clearPreviews;
 
