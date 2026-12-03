@@ -100,7 +100,7 @@ export function SectionCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <Link href={href} className="font-mono text-sm font-bold text-ink-900 hover:underline">
               {s.department} {String(s.course_number).padStart(3, "0")}
-              {s.suffix} {s.school_short}
+              {s.suffix}
               <span className="text-ink-500"> · sec {String(s.section_number).padStart(2, "0")}</span>
             </Link>
             <SchoolBadge code={s.school} small />
