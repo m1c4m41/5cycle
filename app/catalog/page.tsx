@@ -9,7 +9,7 @@ import { SCHOOLS } from "@/lib/constants";
 import { formatCredits, formatMeeting, termLabel } from "@/lib/util";
 import { findGapFillers, type GapResult } from "@/lib/gapfill";
 import { refreshInBackground } from "@/lib/refresh";
-import { preferredTerm } from "@/lib/term-pref";
+import { defaultTerm, preferredTerm } from "@/lib/term-pref";
 import { TermRemember } from "@/components/TermRemember";
 import type { RequirementSet, Section } from "@/lib/types";
 import { SectionCard, type FitInfo } from "@/components/SectionCard";
@@ -34,7 +34,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const user = await currentUser();
 
-  const term = one(sp.term) || (await preferredTerm()) || (await currentTermId());
+  const term = one(sp.term) || (await preferredTerm()) || (await defaultTerm());
   refreshInBackground(term); // seats / perms / times: re-check the live feed after responding
   const q = one(sp.q);
   const schools = list(sp.school);
@@ -147,7 +147,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="flex flex-col gap-5">
-      <TermRemember term={term} />
+      <TermRemember term={term} explicit={!!one(sp.term)} />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Course catalog</h1>

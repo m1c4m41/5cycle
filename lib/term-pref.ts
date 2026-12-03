@@ -3,10 +3,27 @@
  * refreshes, closing the tab and navigating between pages. An explicit ?term=
  * in the URL always wins; this only fills in when there isn't one.
  */
+import { cache } from "react";
 import { cookies } from "next/headers";
-import { get } from "./db";
+import { all, get } from "./db";
+import { termChronoKey } from "./hyperschedule";
+import { currentTermId } from "./ingest";
 
-export const TERM_COOKIE = "term";
+/** A new cookie name, so terms remembered by the old "every page view" behaviour don't pin anyone. */
+export const TERM_COOKIE = "term_pick";
+
+/** The newest term that actually has classes loaded (not one the registrar has only announced). */
+export const newestTermId: () => Promise<string> = cache(async () => {
+  const rows = await all<{ id: string }>(
+    "SELECT t.id FROM terms t WHERE EXISTS (SELECT 1 FROM sections s WHERE s.term_id = t.id)",
+  );
+  return rows.map((r) => r.id).sort((a, b) => termChronoKey(b) - termChronoKey(a))[0] ?? "";
+});
+
+/** What a page shows when the URL names no term and the student hasn't picked one: the newest term. */
+export async function defaultTerm(): Promise<string> {
+  return (await newestTermId()) || (await currentTermId());
+}
 
 /** The remembered term, or "" when none is set or it is no longer a real term. */
 export async function preferredTerm(): Promise<string> {

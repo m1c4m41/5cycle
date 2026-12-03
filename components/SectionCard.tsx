@@ -5,6 +5,7 @@ import { cn, formatCredits, formatMeeting, truncate } from "@/lib/util";
 import { Stars } from "./Stars";
 import { extractPrerequisites } from "@/lib/prereq";
 import { PrereqText } from "@/components/PrereqText";
+import { PastOfferings } from "@/components/PastOfferings";
 
 export function SchoolBadge({ code, small }: { code: string; small?: boolean }) {
   const s = SCHOOL_BY_CODE[code];
@@ -173,6 +174,32 @@ export function SectionCard({
             </p>
           )}
 
+
+        </div>
+
+        <div className="flex w-full flex-col items-start gap-0.5 sm:w-48 sm:items-end">
+          <span className="text-sm font-semibold text-ink-800">
+            {formatCredits(s.credits, s.school)}
+          </span>
+          {s.school === "HM" && (
+            <span className="-mt-1 text-[11px] text-ink-400">
+              ≈ {s.credits_5c} 5C credit{s.credits_5c === 1 ? "" : "s"}
+            </span>
+          )}
+          <SeatsMeter s={s} />
+          {s.meetings.length > 0 ? (
+            <ul className="space-y-0.5 text-right text-xs text-ink-600">
+              {s.meetings.map((m, i) => (
+                <li key={i} className="font-mono">
+                  {formatMeeting(m)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="text-xs text-ink-400">TBA</span>
+          )}
+        </div>
+        <div className="w-full basis-full">
           {(s.description || s.areas.length > 0 || (reasons && reasons.length > 0)) && (
             <details className="group mt-0.5" data-tour="details">
               <summary className="inline-flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink-500 hover:text-ink-800 [&::-webkit-details-marker]:hidden">
@@ -187,6 +214,8 @@ export function SectionCard({
                   .filter(Boolean)
                   .join(" · ")}
               </summary>
+          <div className="@container"><div className="@lg:grid @lg:grid-cols-[minmax(0,1fr)_12rem] @lg:gap-4">
+          <div className="min-w-0">
           {s.description && (
             <p className="mt-2 text-sm leading-relaxed text-ink-600">{s.description}</p>
           )}
@@ -224,31 +253,10 @@ export function SectionCard({
               ))}
             </ul>
           )}
+          </div>
+          <PastOfferings courseCode={s.course_code} termId={s.term_id} />
+          </div></div>
             </details>
-          )}
-
-        </div>
-
-        <div className="flex w-full flex-col items-start gap-0.5 sm:w-48 sm:items-end">
-          <span className="text-sm font-semibold text-ink-800">
-            {formatCredits(s.credits, s.school)}
-          </span>
-          {s.school === "HM" && (
-            <span className="-mt-1 text-[11px] text-ink-400">
-              ≈ {s.credits_5c} 5C credit{s.credits_5c === 1 ? "" : "s"}
-            </span>
-          )}
-          <SeatsMeter s={s} />
-          {s.meetings.length > 0 ? (
-            <ul className="space-y-0.5 text-right text-xs text-ink-600">
-              {s.meetings.map((m, i) => (
-                <li key={i} className="font-mono">
-                  {formatMeeting(m)}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <span className="text-xs text-ink-400">TBA</span>
           )}
         </div>
       </div>

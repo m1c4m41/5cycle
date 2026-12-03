@@ -1,5 +1,5 @@
 import { searchSections, facets } from "@/lib/catalog";
-import { currentTermId } from "@/lib/ingest";
+import { defaultTerm } from "@/lib/term-pref";
 import { jsonResponse } from "@/lib/util";
 import type { CatalogQuery } from "@/lib/catalog";
 
@@ -24,7 +24,7 @@ export async function GET(req: Request) {
 
   const q: CatalogQuery = {
     q: sp.get("q") ?? undefined,
-    term: sp.get("term") ?? (await currentTermId()),
+    term: sp.get("term") ?? (await defaultTerm()),
     schools: list(sp, "school"),
     departments: list(sp, "dept"),
     areas: list(sp, "area"),
