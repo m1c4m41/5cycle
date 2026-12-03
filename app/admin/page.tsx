@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import {
   importRmpAction,
   sendInboxAction,
@@ -11,8 +11,7 @@ import { PERM_TEMPLATES } from "@/lib/perm";
 import { adminSnapshot } from "@/lib/read";
 import { moderateFeedbackForm } from "@/actions/feedback";
 import { ago, listFeedbackForAdmin } from "@/lib/feedback";
-import { currentUser } from "@/lib/session";
-import { adminGate, passkeysFor } from "@/lib/admin";
+import { adminOk, allPasskeys } from "@/lib/admin";
 import { AdminUnlock } from "@/components/AdminUnlock";
 import { isUnauthorized, type ActionState } from "@/lib/server";
 import { schoolShort } from "@/lib/util";
@@ -78,7 +77,7 @@ async function run(action: Act, fd: FormData): Promise<void> {
     failure = err instanceof Error ? err.message : "Unknown error while running the action.";
   }
   // Every action in actions/admin.ts calls requireUser() first.
-  if (signedOut) redirect("/login?next=%2Fadmin");
+  if (signedOut) redirect("/admin");
 
   const q = new URLSearchParams();
   if (failure) q.set("err", failure);
@@ -134,16 +133,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const err = one(sp.err);
   const ok = one(sp.ok);
 
-  const user = await currentUser();
-  // The console is for the operator: unauthenticated visitors are bounced to
-  // login. (Signed-in students still cannot act — every form requires the
-  // admin token, checked fail-closed in actions/admin.ts.)
-  if (!user) redirect("/login?next=%2Fadmin");
-  // Only the operator's account may even see this page; everyone else gets a plain 404.
-  const gate = await adminGate(user);
-  if (gate === "no") notFound();
-  if (gate === "locked") {
-    const hasPasskey = (await passkeysFor(user.id)).length > 0;
+  // The console opens only with the operator's passkey. No student account is involved.
+  if (!(await adminOk())) {
+    const hasPasskey = (await allPasskeys()).length > 0;
     return (
       <div className="mx-auto max-w-md space-y-4">
         <h1 className="text-2xl font-bold tracking-tight">Operator console</h1>
@@ -235,8 +227,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="flex flex-wrap items-center gap-2">
           <span className="chip border-emerald-300 bg-white text-emerald-800">Admin only</span>
           <span className="text-sm font-semibold text-ink-900">
-            Every form below requires the admin token — signed in as{" "}
-            <strong>{user.name}</strong>, token checked fail-closed.
+            Unlocked with your passkey. Every form below also requires the admin token.
           </span>
         </div>
       </section>

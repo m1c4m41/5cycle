@@ -61,19 +61,6 @@ export function isAdminToken(provided: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-/**
- * Who may open /admin at all: only the accounts listed (comma-separated, by
- * email) in CYCLE_ADMIN_EMAILS. Fail-closed: unset means nobody. This is on top
- * of the admin token that every admin action still requires.
- */
-export function isAdminUser(user: { email: string } | null | undefined): boolean {
-  const list = (process.env.CYCLE_ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return !!user && list.includes(user.email.trim().toLowerCase());
-}
-
 export const ACTIONS_ENABLED =
   process.env.CYCLE_DISABLE_SERVER_ACTIONS !== "1";
 

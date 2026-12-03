@@ -72,9 +72,8 @@ export async function deleteOwnFeedbackForm(fd: FormData): Promise<void> {
 /** Moderator actions from /admin (signed in + the admin token). */
 export async function moderateFeedbackForm(fd: FormData): Promise<void> {
   assertActionsEnabled();
-  const me = await userOrRedirect("/login?next=%2Fadmin");
   const out = (kind: "ok" | "err", msg: string) => redirect(`/admin?${kind}=${encodeURIComponent(msg)}#feedback`);
-  if (!(await adminOk(me)) || !isAdminToken(formStr(fd, "token"))) out("err", "Admin token required.");
+  if (!(await adminOk()) || !isAdminToken(formStr(fd, "token"))) out("err", "Admin token required.");
   const [op, id] = formStr(fd, "op").split("|");
   if (!id) out("err", "Pick a post.");
   if (op === "added") await run("UPDATE feedback_posts SET status = 'added', added_at = ? WHERE id = ?", [nowIso(), id]);

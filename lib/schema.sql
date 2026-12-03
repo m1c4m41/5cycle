@@ -346,11 +346,10 @@ FROM instructors i
 LEFT JOIN reviews r ON r.instructor_id = i.id
 GROUP BY i.id;
 
--- Passkeys that unlock the operator console (/admin). Only the account(s) in
--- CYCLE_ADMIN_EMAILS can register one.
-CREATE TABLE IF NOT EXISTS admin_passkeys (
+-- Passkeys that unlock the operator console (/admin). Not tied to any student
+-- account; the first one is registered with CYCLE_ADMIN_TOKEN.
+CREATE TABLE IF NOT EXISTS admin_credentials (
   credential_id TEXT PRIMARY KEY,
-  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   public_key    TEXT NOT NULL,             -- base64url COSE key
   counter       INTEGER NOT NULL DEFAULT 0,
   transports    TEXT,                      -- JSON array

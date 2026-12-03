@@ -8,7 +8,6 @@
  * never open by default.
  */
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/session";
 import { adminOk } from "@/lib/admin";
 import { manualSync } from "@/lib/autosync";
 import { syncCourseAreas } from "@/lib/ingest";
@@ -29,7 +28,7 @@ export async function syncCatalogAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  if (!(await adminOk(await requireUser())) || !isAdminToken(formStr(fd, "token"))) return DENIED;
+  if (!(await adminOk()) || !isAdminToken(formStr(fd, "token"))) return DENIED;
 
   const term = formStr(fd, "term");
   // manualSync takes the same lock the background auto-sync uses, so a click
@@ -56,7 +55,7 @@ export async function syncAreasAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  if (!(await adminOk(await requireUser())) || !isAdminToken(formStr(fd, "token"))) return DENIED;
+  if (!(await adminOk()) || !isAdminToken(formStr(fd, "token"))) return DENIED;
 
   const n = await syncCourseAreas(true);
   revalidatePath("/catalog", "layout");
@@ -68,7 +67,7 @@ export async function reloadRequirementsAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  if (!(await adminOk(await requireUser())) || !isAdminToken(formStr(fd, "token"))) return DENIED;
+  if (!(await adminOk()) || !isAdminToken(formStr(fd, "token"))) return DENIED;
 
   const res = await loadRequirementFiles();
   revalidatePath("/requirements", "layout");
@@ -86,7 +85,7 @@ export async function importRmpAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  if (!(await adminOk(await requireUser())) || !isAdminToken(formStr(fd, "token"))) return DENIED;
+  if (!(await adminOk()) || !isAdminToken(formStr(fd, "token"))) return DENIED;
 
   const res = await importManualRmp();
   revalidatePath("/professors", "layout");
@@ -107,7 +106,7 @@ export async function sendInboxAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  if (!(await adminOk(await requireUser())) || !isAdminToken(formStr(fd, "token"))) return DENIED;
+  if (!(await adminOk()) || !isAdminToken(formStr(fd, "token"))) return DENIED;
 
   const kind = formStr(fd, "kind");
   if (kind !== "mail" && kind !== "invite" && kind !== "update")

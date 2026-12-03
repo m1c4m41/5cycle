@@ -7,9 +7,8 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { currentUser } from "@/lib/session";
-import { adminOk, bumpCounter, passkeyById, passkeysFor, relyingParty, savePasskey, setChallenge, setUnlocked, takeChallenge } from "@/lib/admin";
-import { isAdminToken, isAdminUser } from "@/lib/server";
+import { ADMIN_SUBJECT, adminOk, allPasskeys, bumpCounter, passkeyById, relyingParty, savePasskey, setChallenge, setUnlocked, takeChallenge } from "@/lib/admin";
+import { isAdminToken } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -17,37 +16,34 @@ const notFound = () => new NextResponse("Not found", { status: 404 });
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 const ok = (body: unknown) => NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 
-/** Passkey registration / sign-in for the operator console. Everything 404s for non-operators. */
+/** Passkey registration / sign-in for the operator console (no student account involved). */
 export async function POST(req: Request, { params }: { params: Promise<{ step: string }> }) {
   const { step } = await params;
-  const user = await currentUser();
-  if (!user || !isAdminUser(user)) return notFound();
-
   const { rpID, origin } = await relyingParty();
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const existing = await passkeysFor(user.id);
+  const existing = await allPasskeys();
 
   if (step === "register-options") {
     // The first passkey needs the admin token; later ones need an unlocked console.
-    if (existing.length === 0 ? !isAdminToken(String(body.token ?? "")) : !(await adminOk(user)))
+    if (existing.length === 0 ? !isAdminToken(String(body.token ?? "")) : !(await adminOk()))
       return bad(existing.length === 0 ? "Admin token required to set up the first passkey." : "Unlock the console first.", 403);
     const options = await generateRegistrationOptions({
       rpName: "5Cycle admin",
       rpID,
-      userName: user.email,
-      userID: new TextEncoder().encode(user.id),
+      userName: "5Cycle operator",
+      userID: new TextEncoder().encode(ADMIN_SUBJECT),
       attestationType: "none",
       excludeCredentials: existing.map((p) => ({ id: p.credential_id })),
       authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
     });
-    await setChallenge("reg", user.id, options.challenge);
+    await setChallenge("reg", options.challenge);
     return ok(options);
   }
 
   if (step === "register-verify") {
-    if (existing.length === 0 ? !isAdminToken(String(body.token ?? "")) : !(await adminOk(user)))
+    if (existing.length === 0 ? !isAdminToken(String(body.token ?? "")) : !(await adminOk()))
       return bad("Not allowed.", 403);
-    const challenge = await takeChallenge("reg", user.id);
+    const challenge = await takeChallenge("reg");
     if (!challenge) return bad("That request expired — try again.");
     try {
       const v = await verifyRegistrationResponse({
@@ -59,8 +55,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ step: s
       });
       if (!v.verified || !v.registrationInfo) return bad("Could not verify the passkey.");
       const c = v.registrationInfo.credential;
-      await savePasskey(user.id, c.id, c.publicKey, c.counter, c.transports);
-      await setUnlocked(user.id);
+      await savePasskey(c.id, c.publicKey, c.counter, c.transports);
+      await setUnlocked();
       return ok({ ok: true });
     } catch (e) {
       return bad(e instanceof Error ? e.message : "Could not verify the passkey.");
@@ -74,16 +70,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ step: s
       userVerification: "required",
       allowCredentials: existing.map((p) => ({ id: p.credential_id })),
     });
-    await setChallenge("auth", user.id, options.challenge);
+    await setChallenge("auth", options.challenge);
     return ok(options);
   }
 
   if (step === "auth-verify") {
-    const challenge = await takeChallenge("auth", user.id);
+    const challenge = await takeChallenge("auth");
     if (!challenge) return bad("That request expired — try again.");
     const response = body.response as AuthenticationResponseJSON;
     const stored = await passkeyById(String(response?.id ?? ""));
-    if (!stored || stored.user_id !== user.id) return bad("Unknown passkey.", 403);
+    if (!stored) return bad("Unknown passkey.", 403);
     try {
       const v = await verifyAuthenticationResponse({
         response,
@@ -100,7 +96,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ step: s
       });
       if (!v.verified) return bad("Passkey check failed.", 403);
       await bumpCounter(stored.credential_id, v.authenticationInfo.newCounter);
-      await setUnlocked(user.id);
+      await setUnlocked();
       return ok({ ok: true });
     } catch (e) {
       return bad(e instanceof Error ? e.message : "Passkey check failed.", 403);
