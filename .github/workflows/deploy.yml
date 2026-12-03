@@ -30,11 +30,18 @@ jobs:
       - name: Set up SSH
         env:
           VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_SSH_KEY_B64: ${{ secrets.VM_SSH_KEY_B64 }}
           VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_deploy
+          # Preferred: the key as one base64 line (VM_SSH_KEY_B64), which survives copy/paste.
+          if [ -n "$VM_SSH_KEY_B64" ]; then
+            printf '%s' "$VM_SSH_KEY_B64" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_deploy
+          fi
           chmod 600 ~/.ssh/id_deploy
+          ssh-keygen -y -f ~/.ssh/id_deploy >/dev/null || { echo "The SSH key secret is not a valid private key." >&2; exit 1; }
           printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Upload release
