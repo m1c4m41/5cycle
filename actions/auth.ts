@@ -263,7 +263,7 @@ export async function updateProfileAction(
   const majorId = formStr(fd, "majorId") || null;
   const major2Id = formStr(fd, "major2Id") || null;
   const minorId = formStr(fd, "minorId") || null;
-  const allSets = (await listSets()).map((s) => s.id);
+  const allSets = (await listSets({ groups: false })).map((s) => s.id);
   if (majorId && !allSets.includes(majorId))
     return { ok: false, error: "Unknown major." };
   if (major2Id && !allSets.includes(major2Id))

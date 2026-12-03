@@ -56,9 +56,11 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   const campuses = SCHOOLS.filter((s) => s.code !== "CG");
   const school = campuses.some((c) => c.code === v("school")) ? v("school") : "";
 
-  const majors = await listSets({ kind: "major" });
-  const minors = await listSets({ kind: "minor" });
-  const tracks = await listSets({ kind: "track" });
+  const [majors, minors, tracks] = await Promise.all([
+    listSets({ kind: "major", groups: false }),
+    listSets({ kind: "minor", groups: false }),
+    listSets({ kind: "track", groups: false }),
+  ]);
   const majorGroups = byCampus(majors, school);
   const minorGroups = byCampus(minors, school);
   const homeMajors = school ? majors.filter((m) => m.school === school).length : 0;

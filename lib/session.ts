@@ -131,15 +131,26 @@ export async function currentUserId(): Promise<string | null> {
 
 /** Uncached lookup — use after/around mutations (requireUser does). */
 async function loadCurrentUser(): Promise<UserRow | null> {
-  const id = await currentUserId();
-  if (!id) return null;
-  return (
-    (await get<UserRow>(
-      `SELECT id, email, name, school, grad_year, major_id, major2_id, minor_id, track_id, advisor
-       FROM users WHERE id = ?`,
-      [id],
-    )) ?? null
+  const jar = await cookies();
+  const raw = jar.get(COOKIE)?.value;
+  if (!raw) return null;
+  const token = parseToken(raw);
+  if (!token) return null;
+  // Session and user in ONE query (this runs on every page, so each round trip saved counts).
+  const row = await get<UserRow & { expires_at: number }>(
+    `SELECT u.id, u.email, u.name, u.school, u.grad_year, u.major_id, u.major2_id, u.minor_id, u.track_id, u.advisor,
+            s.expires_at
+       FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`,
+    [token],
   );
+  if (!row) return null;
+  if (Number(row.expires_at) < Date.now()) {
+    await run("DELETE FROM sessions WHERE token = ?", [token]);
+    return null;
+  }
+  const { expires_at: _exp, ...user } = row;
+  void _exp;
+  return user as UserRow;
 }
 
 // cache(): the app layout AND the page each call currentUser() per render;

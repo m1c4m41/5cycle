@@ -23,7 +23,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { cache } from "react";
-import { all, get, newId, nowIso, run, tx } from "./db";
+import { all, batchRun, get, newId, nowIso, run, tx, type SqlValue } from "./db";
 import type { SchoolCode } from "./constants";
 import type {
   GroupProgress,
@@ -329,36 +329,37 @@ export function ensureBuiltinSets(): Promise<void> {
     const version = crypto.createHash("sha1").update(JSON.stringify(BUILTIN_SETS)).digest("hex");
     const stored = await get<{ value: string }>("SELECT value FROM meta WHERE key = 'builtin_sets_version'");
     if (stored?.value === version) return;
+    // Every statement for every built-in set goes out as one batch (one round trip, one transaction).
+    // Upsert (never delete-and-recreate) so students' pinned boxes survive an edit.
+    const stmts: { sql: string; params: SqlValue[] }[] = [];
     for (const t of BUILTIN_SETS) {
-      await run(
-        `INSERT INTO requirement_sets(id, school, kind, name, notes, source, verified)
+      stmts.push({
+        sql: `INSERT INTO requirement_sets(id, school, kind, name, notes, source, verified)
          VALUES(?,?,?,?,?,?,?)
          ON CONFLICT(id) DO UPDATE SET school=excluded.school, kind=excluded.kind, name=excluded.name,
            notes=excluded.notes, source=excluded.source, verified=excluded.verified`,
-        [t.id, t.school ?? "CG", t.kind ?? "track", t.name, t.notes, t.source ?? "lib/prehealth.ts", t.verified ? 1 : 0],
-      );
-      await tx(async () => {
-        // Upsert (never delete-and-recreate) so students' pinned boxes survive an edit.
-        const keep: string[] = [];
-        for (const [i, g] of t.groups.entries()) {
-          const gid = `${t.id}::${slug(g.name) || i}`;
-          keep.push(gid);
-          await run(
-            `INSERT INTO requirement_groups(id, set_id, name, position, min_courses, min_credits, required, level, notes)
+        params: [t.id, t.school ?? "CG", t.kind ?? "track", t.name, t.notes, t.source ?? "lib/prehealth.ts", t.verified ? 1 : 0],
+      });
+      const keep: string[] = [];
+      for (const [i, g] of t.groups.entries()) {
+        const gid = `${t.id}::${slug(g.name) || i}`;
+        keep.push(gid);
+        stmts.push({
+          sql: `INSERT INTO requirement_groups(id, set_id, name, position, min_courses, min_credits, required, level, notes)
              VALUES(?,?,?,?,?,?,?,?,?)
              ON CONFLICT(id) DO UPDATE SET name=excluded.name, position=excluded.position,
                min_courses=excluded.min_courses, required=excluded.required, notes=excluded.notes`,
-            [gid, t.id, g.name, i, g.minCourses ?? 1, null, g.required === false ? 0 : 1, "any", g.notes ?? null],
-          );
-          await run("DELETE FROM requirement_rules WHERE group_id = ?", [gid]);
-          for (const m of g.matchers) {
-            await run("INSERT INTO requirement_rules(group_id, match) VALUES(?,?)", [gid, JSON.stringify(m)]);
-          }
+          params: [gid, t.id, g.name, i, g.minCourses ?? 1, null, g.required === false ? 0 : 1, "any", g.notes ?? null],
+        });
+        stmts.push({ sql: "DELETE FROM requirement_rules WHERE group_id = ?", params: [gid] });
+        for (const m of g.matchers) {
+          stmts.push({ sql: "INSERT INTO requirement_rules(group_id, match) VALUES(?,?)", params: [gid, JSON.stringify(m)] });
         }
-        const ph = keep.map(() => "?").join(",");
-        await run(`DELETE FROM requirement_groups WHERE set_id = ? AND id NOT IN (${ph})`, [t.id, ...keep]);
-      });
+      }
+      const ph = keep.map(() => "?").join(",");
+      stmts.push({ sql: `DELETE FROM requirement_groups WHERE set_id = ? AND id NOT IN (${ph})`, params: [t.id, ...keep] });
     }
+    await batchRun(stmts);
     await run(
       `INSERT INTO meta(key, value) VALUES('builtin_sets_version', ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
@@ -446,7 +447,9 @@ async function getGroupsForSets(setIds: string[]): Promise<Map<string, Requireme
   return bySet;
 }
 
-export async function listSets(filter: { school?: string; kind?: string } = {}): Promise<RequirementSet[]> {
+export async function listSets(
+  filter: { school?: string; kind?: string; /** false: skip the requirement boxes (just id / name / school), 3x fewer queries */ groups?: boolean } = {},
+): Promise<RequirementSet[]> {
   await ensureBuiltinSets();
   const where: string[] = [];
   const params: (string | number)[] = [];
@@ -463,7 +466,20 @@ export async function listSets(filter: { school?: string; kind?: string } = {}):
     `SELECT * FROM requirement_sets ${clause} ORDER BY kind ASC, name ASC`,
     params,
   );
-  return attachGroups(rows.filter((r) => !isTrackVariant(r.id)));
+  const visible = rows.filter((r) => !isTrackVariant(r.id));
+  if (filter.groups === false) return visible.map((r) => ({ ...r, groups: [] }));
+  return attachGroups(visible);
+}
+
+/** Names for a handful of set ids in one query (no requirement boxes). */
+export async function setNames(ids: (string | null | undefined)[]): Promise<Map<string, string>> {
+  const want = [...new Set(ids.filter(Boolean) as string[])];
+  if (!want.length) return new Map();
+  const rows = await all<{ id: string; name: string }>(
+    `SELECT id, name FROM requirement_sets WHERE id IN (${want.map(() => "?").join(",")})`,
+    want,
+  );
+  return new Map(rows.map((r) => [r.id, r.name]));
 }
 
 async function attachGroups(rows: Omit<RequirementSet, "groups">[]): Promise<RequirementSet[]> {

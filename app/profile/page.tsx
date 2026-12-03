@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SCHOOLS, SCHOOL_BY_CODE } from "@/lib/constants";
-import { catalogStats, currentTermId } from "@/lib/ingest";
-import { getSet, listSets, progressForUser } from "@/lib/requirements";
+import { currentTermId } from "@/lib/ingest";
+import { listSets, progressForUser, setNames } from "@/lib/requirements";
 import { enrolledSections } from "@/lib/schedule";
 import { currentUser, isGuestUser } from "@/lib/session";
-import { get } from "@/lib/db";
+import { all, get } from "@/lib/db";
 import { TrackSelect } from "@/components/TrackSelect";
 import type { RequirementSet } from "@/lib/types";
 import { schoolName, schoolShort, termLabel } from "@/lib/util";
@@ -58,37 +58,39 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const ok = one(sp.ok);
   const v = (k: string, fallback: string) => one(sp[`keep_${k}`]) || fallback;
 
-  const majors = await listSets({ kind: "major" });
-  const minors = await listSets({ kind: "minor" });
-  const tracks = await listSets({ kind: "track" });
+  const isGuest = isGuestUser(user);
+  // Everything below is independent: one round of parallel queries instead of ~15 in a row.
+  const [majors, minors, tracks, names, term, termRows, sectionCount, pendingEmail, emailRow, planned] = await Promise.all([
+    listSets({ kind: "major", groups: false }),
+    listSets({ kind: "minor", groups: false }),
+    listSets({ kind: "track", groups: false }),
+    setNames([user.major_id, user.major2_id, user.minor_id, user.track_id]),
+    currentTermId(),
+    all<{ id: string; label: string; is_current: number; synced_at: string | null }>(
+      "SELECT id, label, is_current, synced_at FROM terms ORDER BY id DESC",
+    ),
+    get<{ n: number }>("SELECT COUNT(*) n FROM sections"),
+    isGuest
+      ? undefined
+      : get<{ new_email: string; expires_at: string }>(
+          "SELECT new_email, expires_at FROM email_changes WHERE user_id = ?",
+          [user.id],
+        ).then((r) => (r && Date.parse(r.expires_at) > Date.now() ? r : undefined)),
+    isGuest
+      ? undefined
+      : get<{ v: string | null; n: number }>("SELECT email_verified_at v, notify_email n FROM users WHERE id = ?", [user.id]),
+    enrolledSections(user.id),
+  ]);
   const campus = SCHOOL_BY_CODE[user.school] ? user.school : "";
   const majorGroups = byCampus(majors, campus);
   const minorGroups = byCampus(minors, campus);
-  const majorName = user.major_id ? (await getSet(user.major_id))?.name : undefined;
-  const major2Name = user.major2_id ? (await getSet(user.major2_id))?.name : undefined;
-  const minorName = user.minor_id ? (await getSet(user.minor_id))?.name : undefined;
-  const trackName = user.track_id ? (await getSet(user.track_id))?.name : undefined;
-
-  const term = await currentTermId();
-  const stats = await catalogStats();
-  const terms = stats.terms.length
-    ? stats.terms
+  const majorName = user.major_id ? names.get(user.major_id) : undefined;
+  const major2Name = user.major2_id ? names.get(user.major2_id) : undefined;
+  const minorName = user.minor_id ? names.get(user.minor_id) : undefined;
+  const trackName = user.track_id ? names.get(user.track_id) : undefined;
+  const terms = termRows.length
+    ? termRows
     : [{ id: term, label: term ? termLabel(term) : "no terms synced", is_current: 1, synced_at: null }];
-
-  const pendingEmail = isGuestUser(user)
-    ? undefined
-    : await get<{ new_email: string; expires_at: string }>(
-        "SELECT new_email, expires_at FROM email_changes WHERE user_id = ?",
-        [user.id],
-      ).then((r) => (r && Date.parse(r.expires_at) > Date.now() ? r : undefined));
-  const emailRow = isGuestUser(user)
-    ? undefined
-    : await get<{ v: string | null; n: number }>(
-        "SELECT email_verified_at v, notify_email n FROM users WHERE id = ?",
-        [user.id],
-      );
-
-  const planned = await enrolledSections(user.id);
   const progress = await progressForUser(user, planned);
 
   return (
@@ -209,7 +211,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         )}
         <p className="text-xs text-ink-500">
           {planned.length} planned course{planned.length === 1 ? "" : "s"} across{" "}
-          {stats.sections.toLocaleString()} catalog sections.
+          {Number(sectionCount?.n ?? 0).toLocaleString()} catalog sections.
         </p>
       </section>
 

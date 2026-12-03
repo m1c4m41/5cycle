@@ -132,11 +132,49 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
  * Execute a statement on the current transaction if there is one, otherwise
  * standalone on the client.
  */
+const TRACE = process.env.CYCLE_DB_TRACE === "1";
+/**
+ * Reads issued in the same moment (a page's Promise.all, a layout + page rendering
+ * together) travel as ONE batch request instead of one network round trip each —
+ * the database is a separate server, so round trips are what make pages slow.
+ * Only plain SELECTs are grouped. If a batch fails, each statement is retried alone,
+ * so one bad query never takes its neighbours down with it.
+ */
+type PendingRead = { sql: string; params: SqlValue[]; resolve: (r: ResultSet) => void; reject: (e: unknown) => void };
+let pendingReads: PendingRead[] = [];
+const isRead = (sql: string) => /^\s*(select|with)\b/i.test(sql);
+function coalescedRead(sql: string, params: SqlValue[]): Promise<ResultSet> {
+  return new Promise<ResultSet>((resolve, reject) => {
+    pendingReads.push({ sql, params, resolve, reject });
+    if (pendingReads.length === 1) setImmediate(flushReads);
+  });
+}
+async function flushReads(): Promise<void> {
+  const batch = pendingReads;
+  pendingReads = [];
+  if (TRACE) console.log(`[round-trip] ${batch.length} read(s)`);
+  if (batch.length === 1) {
+    const [r] = batch;
+    client().execute(r.sql, r.params).then(r.resolve, r.reject);
+    return;
+  }
+  try {
+    const results = await client().batch(
+      batch.map((r) => ({ sql: r.sql, args: r.params })),
+      "read",
+    );
+    batch.forEach((r, i) => r.resolve(results[i]));
+  } catch {
+    await Promise.all(batch.map((r) => client().execute(r.sql, r.params).then(r.resolve, r.reject)));
+  }
+}
+
 const txTail = new WeakMap<Transaction, Promise<unknown>>();
 async function exec(sql: string, params: SqlValue[] = []): Promise<ResultSet> {
   await boot();
+  if (TRACE && (txStore.getStore() || !isRead(sql))) console.log(`[round-trip] write/tx: ${sql.replace(/\s+/g, " ").slice(0, 60)}`);
   const t = txStore.getStore();
-  if (!t) return client().execute(sql, params);
+  if (!t) return isRead(sql) ? coalescedRead(sql, params) : client().execute(sql, params);
   // Helpers fan out with Promise.all; a single transaction is one ordered
   // stream, so statements inside it are chained rather than interleaved.
   const prev = txTail.get(t) ?? Promise.resolve();
@@ -315,6 +353,16 @@ export async function get<T = Record<string, unknown>>(
 ): Promise<T | undefined> {
   const rs = await exec(sql, params);
   return (rs.rows[0] as T | undefined) ?? undefined;
+}
+
+/** Many writes in ONE round trip and one transaction (all or nothing). */
+export async function batchRun(stmts: { sql: string; params?: SqlValue[] }[]): Promise<void> {
+  if (!stmts.length) return;
+  await boot();
+  await client().batch(
+    stmts.map((s) => ({ sql: s.sql, args: s.params ?? [] })),
+    "write",
+  );
 }
 
 /** INSERT / UPDATE / DELETE. */

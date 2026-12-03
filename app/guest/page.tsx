@@ -45,7 +45,7 @@ export default async function GuestPage({ searchParams }: { searchParams: Promis
 
   const campuses = SCHOOLS.filter((s) => s.code !== "CG");
   const school = campuses.some((c) => c.code === v("school")) ? v("school") : "";
-  const [majors, minors, tracks] = await Promise.all([listSets({ kind: "major" }), listSets({ kind: "minor" }), listSets({ kind: "track" })]);
+  const [majors, minors, tracks] = await Promise.all([listSets({ kind: "major", groups: false }), listSets({ kind: "minor", groups: false }), listSets({ kind: "track", groups: false })]);
   const majorGroups = byCampus(majors, school);
   const minorGroups = byCampus(minors, school);
 
