@@ -170,6 +170,7 @@ export const PREHEALTH_SETS: TrackSet[] = [
     // Pomona's biochemistry course comes with a lab, so it stands in for the second semester of organic chemistry.
     id: "track-premed-po",
     name: "Pre-Med (MD/DO)",
+    verified: true, // confirmed with a pre-health advisor
     notes:
       `${ADVISOR} Entrance exam: MCAT. Clinical experience: at least 100 hours of physician shadowing and 50 hours of clinical experience, with 200 hours in total as the goal.`,
     groups: [
