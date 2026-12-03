@@ -3,6 +3,7 @@ import { SCHOOLS } from "@/lib/constants";
 import { adminSnapshot } from "@/lib/read";
 import { FeatureTours } from "@/components/FeatureTours";
 import { Reveal } from "@/components/Reveal";
+import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { SegmentDots } from "@/components/SegmentDots";
 
 /**
@@ -109,28 +110,27 @@ export default async function HomePage() {
       <SegmentDots segments={SEGMENTS} />
 
       {/* ------------------------------- hero ------------------------------- */}
-      <header id="top" className="flex min-h-[calc(100vh-9rem)] scroll-mt-24 flex-col justify-center space-y-4">
-        <Reveal>
-          <h1 className="max-w-4xl text-4xl font-bold leading-[1.05] tracking-tight text-ink-900 sm:text-6xl">
+      <HeroBackdrop src="/campus/hero.jpg" />
+      <header id="top" className="flex min-h-[calc(100vh-9rem)] scroll-mt-24 flex-col justify-center">
+        <Reveal className="glass max-w-3xl space-y-4 rounded-3xl p-6 sm:p-10">
+          <h1 className="text-4xl font-bold leading-[1.05] tracking-tight text-ink-900 sm:text-6xl">
             Plan a year at the Claremont Colleges in one tab
           </h1>
-        </Reveal>
-        <Reveal delay={80}>
-          <p className="max-w-3xl text-base text-ink-600 sm:text-lg">
+          <p className="text-base text-ink-700 sm:text-lg">
             5Cycle puts the whole 5C catalog, your GE / major / minor checklist, a weekly timetable
             with conflict detection, cross-registration perm links and professor reviews in one place.
           </p>
-        </Reveal>
-        <Reveal delay={160} className="flex flex-wrap gap-2 pt-2">
-          <Link href="/catalog" className="btn-primary">
-            Browse the catalog
-          </Link>
-          <Link href="/signup" className="btn-secondary">
-            Create an account
-          </Link>
-          <Link href="/professors" className="btn-secondary">
-            Professor reviews
-          </Link>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Link href="/catalog" className="btn-primary">
+              Browse the catalog
+            </Link>
+            <Link href="/signup" className="btn-glass">
+              Create an account
+            </Link>
+            <Link href="/professors" className="btn-glass">
+              Professor reviews
+            </Link>
+          </div>
         </Reveal>
       </header>
 
