@@ -193,7 +193,7 @@ function boot(): Promise<void> {
 }
 
 /** Bump when the guarded ALTER/rebuild steps in runSchemaMigrations change. */
-const MIGRATION_REV = "3";
+const MIGRATION_REV = "4";
 const BOOT_DDL_TIMEOUT_MS = Number(process.env.CYCLE_BOOT_DDL_TIMEOUT_MS) || 15_000;
 
 /**
@@ -234,6 +234,13 @@ async function runSchemaMigrations(d: Client): Promise<void> {
   }
   if (!userCols.rows.some((r) => String(r[1]) === "notify_email")) {
     await d.execute("ALTER TABLE users ADD COLUMN notify_email INTEGER NOT NULL DEFAULT 0");
+  }
+
+  const notifCols = await d.execute("PRAGMA table_info(notifications)");
+  for (const col of ["sender", "link_url", "link_label"]) {
+    if (!notifCols.rows.some((r) => String(r[1]) === col)) {
+      await d.execute(`ALTER TABLE notifications ADD COLUMN ${col} TEXT`);
+    }
   }
 
   // requirement_assignments grew from "one lock per section" to

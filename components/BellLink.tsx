@@ -1,5 +1,5 @@
 "use client";
-/** The header bell: unread badge that refreshes itself and chimes on a new alert. */
+/** The header inbox button: unread badge that refreshes itself and chimes on a new alert. */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { playAlertSound, showDesktopNotification, soundEnabled } from "@/lib/alert-sound";
@@ -40,12 +40,12 @@ export function BellLink({ initialUnread, initialLatestId }: { initialUnread: nu
 
   return (
     <Link
-      href="/notifications"
-      className="relative rounded-lg px-2 py-1.5 text-ink-600 hover:bg-ink-100"
-      aria-label={unread ? `${unread} unread notifications` : "Notifications"}
-      title="Seat alerts"
+      href="/inbox"
+      className="relative ml-3 rounded-lg px-2 py-1.5 text-ink-600 hover:bg-ink-100"
+      aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"}
+      title="Inbox"
     >
-      🔔
+      <span aria-hidden>📥</span>
       {unread > 0 && (
         <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4 text-white">
           {unread}

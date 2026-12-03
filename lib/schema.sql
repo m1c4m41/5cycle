@@ -233,17 +233,20 @@ CREATE TABLE IF NOT EXISTS user_term_flags (
   PRIMARY KEY (user_id, term_id)
 );
 
--- In-app notifications (a seat opened in a class the student is waitlisted for).
+-- The inbox: seat alerts, mail from the team, invites and website updates.
 CREATE TABLE IF NOT EXISTS notifications (
   id          TEXT PRIMARY KEY,
   user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   section_id  TEXT,
-  kind        TEXT NOT NULL,               -- seat_open
+  kind        TEXT NOT NULL,               -- seat_open | mail | invite | update
   title       TEXT NOT NULL,
   body        TEXT NOT NULL,
   created_at  TEXT NOT NULL,
   read_at     TEXT,
-  emailed_at  TEXT
+  emailed_at  TEXT,
+  sender      TEXT,                        -- shown on mail / invites ("5Cycle team")
+  link_url    TEXT,                        -- optional button on an invite / update
+  link_label  TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_notif_user ON notifications(user_id, read_at);
 
@@ -342,3 +345,14 @@ SELECT
 FROM instructors i
 LEFT JOIN reviews r ON r.instructor_id = i.id
 GROUP BY i.id;
+
+-- Passkeys that unlock the operator console (/admin). Only the account(s) in
+-- CYCLE_ADMIN_EMAILS can register one.
+CREATE TABLE IF NOT EXISTS admin_passkeys (
+  credential_id TEXT PRIMARY KEY,
+  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  public_key    TEXT NOT NULL,             -- base64url COSE key
+  counter       INTEGER NOT NULL DEFAULT 0,
+  transports    TEXT,                      -- JSON array
+  created_at    TEXT NOT NULL
+);

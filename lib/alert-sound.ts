@@ -77,7 +77,7 @@ export function showDesktopNotification(title: string, body: string) {
     const n = new Notification(title, { body, tag: "5cycle-seat-alert", icon: "/icon.png" });
     n.onclick = () => {
       window.focus();
-      window.location.href = "/notifications";
+      window.location.href = "/inbox";
       n.close();
     };
   } catch {

@@ -6,7 +6,7 @@
  * The tick is available while the class is Planned or Perm requested, and ends
  * once it is marked Registered.
  */
-import { all, get, newId, nowIso, run } from "./db";
+import { all, batchRun, get, newId, nowIso, run } from "./db";
 import { SCHOOL_BY_CODE } from "./constants";
 // (not imported from ./session: this module also runs in the sync CLI, which can
 // not pull in next/headers)
@@ -127,6 +127,9 @@ export async function latestUnreadId(userId: string): Promise<string | null> {
   return r?.id ?? null;
 }
 
+export type InboxKind = "seat_open" | "mail" | "invite" | "update";
+export const INBOX_KINDS: InboxKind[] = ["seat_open", "mail", "invite", "update"];
+
 export type NotificationRow = {
   id: string;
   section_id: string | null;
@@ -135,15 +138,72 @@ export type NotificationRow = {
   body: string;
   created_at: string;
   read_at: string | null;
+  sender: string | null;
+  link_url: string | null;
+  link_label: string | null;
 };
 
-export async function listNotifications(userId: string, limit = 50): Promise<NotificationRow[]> {
+export async function listNotifications(userId: string, limit = 100): Promise<NotificationRow[]> {
   return all<NotificationRow>(
-    "SELECT id, section_id, kind, title, body, created_at, read_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+    `SELECT id, section_id, kind, title, body, created_at, read_at, sender, link_url, link_label
+     FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`,
     [userId, limit],
   );
 }
 
 export async function markAllRead(userId: string): Promise<void> {
   await run("UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL", [nowIso(), userId]);
+}
+
+export async function markRead(userId: string, id: string, read: boolean): Promise<void> {
+  await run("UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ?", [read ? nowIso() : null, id, userId]);
+}
+
+export async function deleteNotification(userId: string, id: string): Promise<void> {
+  await run("DELETE FROM notifications WHERE id = ? AND user_id = ?", [id, userId]);
+}
+
+/** Only http(s) links (or site-relative paths) may become a button. */
+export function safeLink(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return null;
+  if (v.startsWith("/") && !v.startsWith("//")) return v;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export type InboxMessage = {
+  kind: Exclude<InboxKind, "seat_open">;
+  title: string;
+  body: string;
+  sender?: string;
+  linkUrl?: string | null;
+  linkLabel?: string;
+};
+
+/** Drop one message into a single student's inbox, found by email. Returns false if nobody has that email. */
+export async function sendToUser(email: string, m: InboxMessage): Promise<boolean> {
+  const u = await get<{ id: string }>("SELECT id FROM users WHERE lower(email) = lower(?)", [email.trim()]);
+  if (!u) return false;
+  await run(
+    "INSERT INTO notifications(id, user_id, kind, title, body, created_at, sender, link_url, link_label) VALUES(?,?,?,?,?,?,?,?,?)",
+    [newId("ntf-"), u.id, m.kind, m.title, m.body, nowIso(), m.sender ?? "5Cycle team", m.linkUrl ?? null, m.linkLabel ?? null],
+  );
+  return true;
+}
+
+/** Drop one message into every student's inbox (guests included); returns how many got it. */
+export async function broadcast(m: InboxMessage): Promise<number> {
+  const users = await all<{ id: string }>("SELECT id FROM users");
+  const now = nowIso();
+  const stmts = users.map((u) => ({
+    sql: "INSERT INTO notifications(id, user_id, kind, title, body, created_at, sender, link_url, link_label) VALUES(?,?,?,?,?,?,?,?,?)",
+    params: [newId("ntf-"), u.id, m.kind, m.title, m.body, now, m.sender ?? "5Cycle team", m.linkUrl ?? null, m.linkLabel ?? null],
+  }));
+  await batchRun(stmts);
+  return users.length;
 }

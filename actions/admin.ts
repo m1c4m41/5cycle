@@ -9,10 +9,12 @@
  */
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
+import { adminOk } from "@/lib/admin";
 import { manualSync } from "@/lib/autosync";
 import { syncCourseAreas } from "@/lib/ingest";
 import { loadRequirementFiles, requirementsLoaded } from "@/lib/requirements";
 import { importManualRmp } from "@/lib/rmp";
+import { broadcast, safeLink, sendToUser } from "@/lib/notify";
 import {
   assertActionsEnabled,
   formStr,
@@ -27,8 +29,7 @@ export async function syncCatalogAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  await requireUser();
-  if (!isAdminToken(formStr(fd, "token"))) return DENIED;
+  if (!(await adminOk(await requireUser())) || !isAdminToken(formStr(fd, "token"))) return DENIED;
 
   const term = formStr(fd, "term");
   // manualSync takes the same lock the background auto-sync uses, so a click
@@ -55,8 +56,7 @@ export async function syncAreasAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  await requireUser();
-  if (!isAdminToken(formStr(fd, "token"))) return DENIED;
+  if (!(await adminOk(await requireUser())) || !isAdminToken(formStr(fd, "token"))) return DENIED;
 
   const n = await syncCourseAreas(true);
   revalidatePath("/catalog", "layout");
@@ -68,8 +68,7 @@ export async function reloadRequirementsAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  await requireUser();
-  if (!isAdminToken(formStr(fd, "token"))) return DENIED;
+  if (!(await adminOk(await requireUser())) || !isAdminToken(formStr(fd, "token"))) return DENIED;
 
   const res = await loadRequirementFiles();
   revalidatePath("/requirements", "layout");
@@ -87,8 +86,7 @@ export async function importRmpAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  await requireUser();
-  if (!isAdminToken(formStr(fd, "token"))) return DENIED;
+  if (!(await adminOk(await requireUser())) || !isAdminToken(formStr(fd, "token"))) return DENIED;
 
   const res = await importManualRmp();
   revalidatePath("/professors", "layout");
@@ -101,4 +99,34 @@ export async function importRmpAction(
       `Imported ${res.matched} RateMyProfessors score(s).` +
       (res.missing.length ? ` No professor match for: ${res.missing.join(", ")}.` : ""),
   };
+}
+
+/** Send mail, an invite or a website update to the inbox of one student (by email) or of everyone. */
+export async function sendInboxAction(
+  _prev: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
+  assertActionsEnabled();
+  if (!(await adminOk(await requireUser())) || !isAdminToken(formStr(fd, "token"))) return DENIED;
+
+  const kind = formStr(fd, "kind");
+  if (kind !== "mail" && kind !== "invite" && kind !== "update")
+    return { ok: false, error: "Pick mail, invite or update." };
+  const title = formStr(fd, "title").slice(0, 140);
+  const body = formStr(fd, "body").slice(0, 4000);
+  if (!title || !body) return { ok: false, error: "A title and a message are both required." };
+  const rawLink = formStr(fd, "link");
+  const linkUrl = safeLink(rawLink);
+  if (rawLink && !linkUrl) return { ok: false, error: "The link must start with https:// or /." };
+  const m = { kind, title, body, sender: formStr(fd, "sender").slice(0, 60) || undefined, linkUrl, linkLabel: formStr(fd, "linkLabel").slice(0, 40) || undefined } as const;
+
+  const to = formStr(fd, "to");
+  revalidatePath("/inbox");
+  if (!to) {
+    const n = await broadcast(m);
+    return { ok: true, notice: `Sent to ${n} inbox${n === 1 ? "" : "es"}.` };
+  }
+  return (await sendToUser(to, m))
+    ? { ok: true, notice: `Sent to ${to}.` }
+    : { ok: false, error: `No account with the email ${to}.` };
 }

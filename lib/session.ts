@@ -30,7 +30,7 @@ export const GUEST_DOMAIN = "guest.local";
 export const isGuestUser = (u: { email: string } | null | undefined): boolean =>
   !!u && u.email.endsWith(`@${GUEST_DOMAIN}`);
 
-function secret(): string {
+export function secret(): string {
   const s = process.env.CYCLE_SESSION_SECRET;
   if (s) {
     if (s.length < 16) {

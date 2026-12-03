@@ -1,12 +1,10 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   importRmpAction,
+  sendInboxAction,
   reloadRequirementsAction,
-  syncAreasAction,
-  syncCatalogAction,
 } from "@/actions/admin";
-import { getAutoSyncStatus } from "@/lib/autosync";
 import { SCHOOLS } from "@/lib/constants";
 import { all } from "@/lib/db";
 import { PERM_TEMPLATES } from "@/lib/perm";
@@ -14,11 +12,13 @@ import { adminSnapshot } from "@/lib/read";
 import { moderateFeedbackForm } from "@/actions/feedback";
 import { ago, listFeedbackForAdmin } from "@/lib/feedback";
 import { currentUser } from "@/lib/session";
+import { adminGate, passkeysFor } from "@/lib/admin";
+import { AdminUnlock } from "@/components/AdminUnlock";
 import { isUnauthorized, type ActionState } from "@/lib/server";
 import { schoolShort } from "@/lib/util";
 
 /**
- * Operator console: catalog sync, data health, requirement reloads, RMP mirror
+ * Operator console: data health (the catalog syncs itself in the background), requirement reloads, RMP mirror
  * and the perm-destination table.
  *
  * Everything here is a server-rendered `<form>` posting to a Server Action in
@@ -139,25 +139,36 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   // login. (Signed-in students still cannot act — every form requires the
   // admin token, checked fail-closed in actions/admin.ts.)
   if (!user) redirect("/login?next=%2Fadmin");
+  // Only the operator's account may even see this page; everyone else gets a plain 404.
+  const gate = await adminGate(user);
+  if (gate === "no") notFound();
+  if (gate === "locked") {
+    const hasPasskey = (await passkeysFor(user.id)).length > 0;
+    return (
+      <div className="mx-auto max-w-md space-y-4">
+        <h1 className="text-2xl font-bold tracking-tight">Operator console</h1>
+        <div className="card card-pad space-y-3">
+          <p className="text-sm text-ink-600">
+            {hasPasskey
+              ? "Use your passkey to open the console."
+              : "No passkey yet. Set one up to protect this page: it will be required every time from now on."}
+          </p>
+          <AdminUnlock mode={hasPasskey ? "unlock" : "setup"} />
+        </div>
+      </div>
+    );
+  }
   const snap = await adminSnapshot();
   const stats = snap.stats;
 
   /* ---- inline server actions (allowed in Server Components) ---- */
-  async function syncAllTerms(fd: FormData) {
-    "use server";
-    await run(syncCatalogAction, fd);
-  }
-  async function syncOneTerm(fd: FormData) {
-    "use server";
-    await run(syncCatalogAction, fd);
-  }
-  async function refreshAreas(fd: FormData) {
-    "use server";
-    await run(syncAreasAction, fd);
-  }
   async function reloadRequirements(fd: FormData) {
     "use server";
     await run(reloadRequirementsAction, fd);
+  }
+  async function sendInbox(fd: FormData) {
+    "use server";
+    await run(sendInboxAction, fd);
   }
   async function importRmp(fd: FormData) {
     "use server";
@@ -172,7 +183,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
      ORDER BY n DESC, t.id DESC`,
   );
   const populated = terms.filter((t) => Number(t.n) > 0);
-  const emptyTermCount = terms.length - populated.length;
 
   const reqRows = await all<{
     id: string;
@@ -205,7 +215,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const sectionsBySchool = new Map(stats.bySchool.map((r) => [r.school, Number(r.n)]));
   const rmpCached = Number(snap.rmpCached);
   const instructors = Number(stats.instructors);
-  const autoSync = await getAutoSyncStatus();
   const feedbackPosts = await listFeedbackForAdmin();
 
   return (
@@ -213,9 +222,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <header className="space-y-2">
         <h1 className="text-2xl font-bold tracking-tight">Operator console</h1>
         <p className="max-w-3xl text-sm text-ink-600">
-          Sync the course catalog, reload requirement definitions and inspect data health —
-          all of it from plain forms, no build step required.
+          Message students, reload requirement definitions and inspect data health. The course
+          catalog syncs itself in the background.
         </p>
+        <div className="mt-2">
+          <AdminUnlock mode="add" />
+        </div>
       </header>
 
       {/* ------------------------------ banner ------------------------------ */}
@@ -241,6 +253,54 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       )}
 
       {/* ------------------------------ feedback ----------------------------- */}
+      <section id="inbox" className="card card-pad space-y-3">
+        <h2 className="text-sm font-bold text-ink-900">Inbox · send mail, invites &amp; updates</h2>
+        <p className="text-xs text-ink-500">
+          Leave &ldquo;To&rdquo; empty to send to every student&rsquo;s inbox (use for website updates); enter an
+          account email to message one student.
+        </p>
+        <form action={sendInbox} className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="label">Type</label>
+            <select name="kind" className="input" defaultValue="update">
+              <option value="update">Website update</option>
+              <option value="mail">Mail</option>
+              <option value="invite">Invite</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">To (email, blank = everyone)</label>
+            <input name="to" type="email" className="input" placeholder="student@pomona.edu" />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="label">Title</label>
+            <input name="title" className="input" maxLength={140} required />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="label">Message</label>
+            <textarea name="body" className="input min-h-24" maxLength={4000} required />
+          </div>
+          <div>
+            <label className="label">From (optional)</label>
+            <input name="sender" className="input" placeholder="5Cycle team" maxLength={60} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label">Link (optional)</label>
+              <input name="link" className="input" placeholder="https://… or /planner" />
+            </div>
+            <div>
+              <label className="label">Button text</label>
+              <input name="linkLabel" className="input" placeholder="Open" maxLength={40} />
+            </div>
+          </div>
+          <div className="flex items-end gap-3 sm:col-span-2">
+            <TokenField />
+            <button type="submit" className="btn-primary">Send</button>
+          </div>
+        </form>
+      </section>
+
       <section id="feedback" className="card card-pad space-y-3">
         <div>
           <h2 className="text-sm font-bold text-ink-900">Feedback board</h2>
@@ -281,217 +341,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </form>
       </section>
 
-      {/* --------------------------- 1. catalog sync ------------------------- */}
-      <section className="card card-pad space-y-4">
-        <div>
-          <h2 className="text-sm font-bold text-ink-900">1 · Catalog sync</h2>
-          <p className="mt-1 text-sm text-ink-600">
-            Each button pulls the live registrar course feed and rewrites the local catalog. These are
-            Server Action forms, so they need JavaScript in the browser; unlike the catalog&apos;s
-            filter form, they do nothing without it.
-          </p>
-          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
-            How a term sync behaves: <span className="kbd">ingestSections()</span> upserts every
-            section <em>in place</em> inside one transaction — seat counts, times and instructors are
-            updated on the existing rows, and only sections upstream stopped offering are deleted.
-            Re-running a term is idempotent and can never wipe a student&apos;s saved plan: an
-            in-place <span className="kbd">ON CONFLICT DO UPDATE</span> leaves the section row (and
-            therefore its enrollments) alone. If a sync starts failing after accounts exist, check{" "}
-            <span className="kbd">data/autosync.log</span> first.
-          </p>
-
-          {/* auto-sync status */}
-          <div className="rounded-lg border border-ink-200 bg-white p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-                Auto-sync
-              </span>
-              {autoSync.enabled ? (
-                <span className="chip border-emerald-300 bg-emerald-50 text-emerald-800">
-                  on — probes upstream every {autoSync.probeMinutes} min · re-syncs terms every{" "}
-                  {autoSync.sectionHours} h
-                </span>
-              ) : (
-                <span className="chip border-amber-300 bg-amber-50 text-amber-800">
-                  off here — on by default under <span className="kbd">next start</span>; set{" "}
-                  <span className="kbd">CYCLE_AUTO_SYNC=1</span> in dev
-                </span>
-              )}
-              {autoSync.running && (
-                <span className="chip border-blue-300 bg-blue-50 text-blue-800">syncing now…</span>
-              )}
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-ink-600">
-              A new term is pulled in automatically the moment it appears on the registrar&rsquo;s
-              feed. Last run {fmtUtc(autoSync.lastRunAt)} —{" "}
-              {autoSync.lastOk === null ? "never" : autoSync.lastOk ? "ok" : "error"}
-              {autoSync.lastError ? ` (${autoSync.lastError})` : ""} · sections last refreshed{" "}
-              {fmtUtc(autoSync.lastSectionsAt)} · {autoSync.runs} run(s) total.
-              {autoSync.lastReport.length > 0 && (
-                <>
-                  {" "}
-                  Last:{" "}
-                  {autoSync.lastReport
-                    .map((t) =>
-                      `${t.term} ${t.status}${
-                        t.sections != null ? ` (${t.sections})` : ""
-                      }${
-                        t.status === "pending"
-                          ? " — not published upstream yet, retrying"
-                          : t.status === "failed"
-                            ? ` — ${t.error ?? ""}`
-                            : ""
-                      }`,
-                    )
-                    .join(", ")}
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-
-        <div className="grid gap-3 lg:grid-cols-3">
-          <form action={syncAllTerms} className="flex flex-col gap-2 rounded-lg border border-ink-200 bg-ink-50 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-              Sync current + upcoming terms
-            </p>
-            <p className="text-xs text-ink-600">
-              Re-reads the term list, then the current term plus the newest listed terms and the most
-              recent past term. Sends an empty <span className="kbd">term</span> field, which is what
-              tells the action to bootstrap rather than sync one term.
-            </p>
-            <TokenField />
-            <button type="submit" className="btn-primary self-start">
-              Sync terms
-            </button>
-          </form>
-
-          <form action={syncOneTerm} className="flex flex-col gap-2 rounded-lg border border-ink-200 bg-ink-50 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-              Sync one term
-            </p>
-            <p className="text-xs text-ink-600">
-              Force-refresh a single term — useful when only Spring registration has moved. Field
-              name is <span className="kbd">term</span>, format <span className="kbd">FA2026</span>.
-            </p>
-            <div>
-              <label className="label" htmlFor="term">
-                Term id
-              </label>
-              <input
-                id="term"
-                name="term"
-                className="input font-mono text-xs"
-                placeholder="FA2026"
-                list="term-ids"
-                autoComplete="off"
-              />
-              <datalist id="term-ids">
-                {terms.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </datalist>
-            </div>
-            <TokenField />
-            <button type="submit" className="btn-secondary self-start">
-              Sync this term
-            </button>
-          </form>
-
-          <div className="flex flex-col gap-3">
-            <form action={refreshAreas} className="flex flex-col gap-2 rounded-lg border border-ink-200 bg-ink-50 p-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-                Refresh course-area definitions
-              </p>
-              <p className="text-xs text-ink-600">
-                Re-pulls the registrar course-area designations that drive GE matching (
-                {stats.areas.toLocaleString()} areas on file).
-              </p>
-              <TokenField />
-              <button type="submit" className="btn-secondary self-start">
-                Refresh areas
-              </button>
-            </form>
-
-            <form action={reloadRequirements} className="flex flex-col gap-2 rounded-lg border border-ink-200 bg-ink-50 p-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">
-                Reload requirement definitions
-              </p>
-              <p className="text-xs text-ink-600">
-                Re-reads <span className="kbd">data/requirements/*.json</span> into{" "}
-                <span className="kbd">requirement_sets</span>. Run this after hand-editing those
-                files; it does not touch the catalog.
-              </p>
-              <TokenField />
-              <button type="submit" className="btn-secondary self-start">
-                Reload requirements
-              </button>
-            </form>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-sm text-ink-700">
-            Last bulk sync (<span className="kbd">meta.terms_synced_at</span>):{" "}
-            <strong className="font-mono text-xs">{fmtUtc(snap.lastSync)}</strong>
-            {snap.lastSync
-              ? ` · ${new Date(snap.lastSync).getTime() < Date.now() - 24 * 3600 * 1000 ? "older than a day — re-sync before relying on seat counts." : "fresh."}`
-              : " · nothing has been synced from this page yet."}
-          </p>
-          <div className="overflow-x-auto scroll-thin">
-            <table className="w-full min-w-160 border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-ink-200 text-left text-xs uppercase tracking-wide text-ink-500">
-                  <th className="py-1.5 pr-3 font-semibold">Term</th>
-                  <th className="py-1.5 pr-3 font-semibold">Label</th>
-                  <th className="py-1.5 pr-3 font-semibold">Current</th>
-                  <th className="py-1.5 pr-3 text-right font-semibold">Sections</th>
-                  <th className="py-1.5 font-semibold">synced_at</th>
-                </tr>
-              </thead>
-              <tbody>
-                {populated.length === 0 && (
-                  <tr className="border-b border-ink-100">
-                    <td colSpan={5} className="py-3 text-sm text-ink-500">
-                      No term has any sections yet. Use “Sync terms” above.
-                    </td>
-                  </tr>
-                )}
-                {populated.map((t) => (
-                  <tr key={t.id} className="border-b border-ink-100">
-                    <td className="py-1.5 pr-3 font-mono text-xs">{t.id}</td>
-                    <td className="py-1.5 pr-3">{t.label}</td>
-                    <td className="py-1.5 pr-3">
-                      {Number(t.is_current) === 1 ? (
-                        <span className="chip border-brand-300 bg-white text-brand-700">current</span>
-                      ) : (
-                        <span className="text-ink-400">—</span>
-                      )}
-                    </td>
-                    <td className="py-1.5 pr-3 text-right font-mono text-xs">{Number(t.n).toLocaleString()}</td>
-                    <td className="py-1.5 font-mono text-xs text-ink-500">
-                      {fmtUtc(t.synced_at)}
-                      {t.synced_at ? "" : " (row exists, never fetched)"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs text-ink-500">
-            The <span className="kbd">terms</span> table carries {terms.length.toLocaleString()} rows
-            because the term list spans a decade of history; {emptyTermCount.toLocaleString()} of
-            them have zero sections and are listed nowhere above.
-          </p>
-        </div>
-      </section>
 
       {/* -------------------------- 2. catalog health ------------------------ */}
       <section className="card card-pad space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-bold text-ink-900">2 · Catalog health</h2>
+          <h2 className="text-sm font-bold text-ink-900">1 · Catalog health</h2>
           <span className="chip border-amber-300 bg-amber-50 text-amber-800">
             amber = a count of zero
           </span>
@@ -538,7 +392,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <section className="card card-pad space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-ink-900">3 · Requirements data quality</h2>
+            <h2 className="text-sm font-bold text-ink-900">2 · Requirements data quality</h2>
             <p className="mt-1 text-sm text-ink-600">
               {totalSets.toLocaleString()} requirement sets in the database. The{" "}
               <span className="kbd">verified</span> flag is a manual claim: nothing sets it
@@ -624,7 +478,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {/* --------------------------- 4. RMP mirror --------------------------- */}
       <section className="card card-pad space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-bold text-ink-900">4 · RateMyProfessors data</h2>
+          <h2 className="text-sm font-bold text-ink-900">3 · RateMyProfessors data</h2>
           <span
             className={`chip ${
               rmpCached === 0
@@ -668,7 +522,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {/* ------------------------- 5. perm destinations ---------------------- */}
       <section className="card card-pad space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-bold text-ink-900">5 · Perm form destinations</h2>
+          <h2 className="text-sm font-bold text-ink-900">4 · Perm form destinations</h2>
           {unverifiedPerms > 0 ? (
             <span className="chip border-red-300 bg-red-50 text-red-800">
               {unverifiedPerms} of {PERM_CODES.length} not yet verified
