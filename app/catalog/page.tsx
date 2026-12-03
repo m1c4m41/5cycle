@@ -169,7 +169,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
 
       {/* Filters submit as a plain GET form, so this page works with no JS. */}
       <AutoHideBar>
-      <form id="catalog-filters" method="get" action="/catalog" className="card card-pad">
+      <form id="catalog-filters" method="get" action="/catalog" className="card card-pad" data-tour="filters">
         <div className="grid gap-3 md:grid-cols-12">
           <div className="md:col-span-4">
             <label className="label" htmlFor="q">

@@ -94,7 +94,7 @@ export function SectionCard({
   const href = `/section/${encodeURIComponent(s.id)}`;
   const prereq = extractPrerequisites(s.description);
   return (
-    <article className="card px-3 py-2">
+    <article className="card px-3 py-2" data-tour="course-card">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -168,13 +168,13 @@ export function SectionCard({
           </div>
 
           {prereq && (
-            <p className="mt-0.5 text-xs leading-snug text-ink-700">
+            <p className="mt-0.5 text-xs leading-snug text-ink-700" data-tour="prereq">
               <span className="font-semibold text-amber-800">Prerequisites:</span> <PrereqText text={prereq} />
             </p>
           )}
 
           {(s.description || s.areas.length > 0 || (reasons && reasons.length > 0)) && (
-            <details className="group mt-0.5">
+            <details className="group mt-0.5" data-tour="details">
               <summary className="inline-flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink-500 hover:text-ink-800 [&::-webkit-details-marker]:hidden">
                 <span className="inline-block text-xl leading-none transition-transform group-open:rotate-90">▸</span>
                 {[

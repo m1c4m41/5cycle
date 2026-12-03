@@ -499,3 +499,19 @@ dialog.explain[open] {
 .scroll-thin::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Tutorial tour card: pops in on every step. */
+.tour-pop {
+  animation: tour-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes tour-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-pop {
+    animation: none;
+  }
+}

@@ -115,7 +115,7 @@ export function GroupCheckboxes({
   };
 
   return (
-    <div ref={rootRef} className="space-y-3">
+    <div ref={rootRef} className="space-y-3" data-tour="counting">
       <div
         className={cn(
           "grid gap-x-6 gap-y-3",

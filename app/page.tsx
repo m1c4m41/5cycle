@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SCHOOLS } from "@/lib/constants";
 import { adminSnapshot } from "@/lib/read";
 import { FeatureTours } from "@/components/FeatureTours";
+import { HeroTutorial } from "@/components/HeroTutorial";
 import { Reveal } from "@/components/Reveal";
 import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { SegmentDots } from "@/components/SegmentDots";
@@ -127,9 +128,7 @@ export default async function HomePage() {
             <Link href="/signup" className="btn-glass">
               Create an account
             </Link>
-            <Link href="/professors" className="btn-glass">
-              Professor reviews
-            </Link>
+            <HeroTutorial />
           </div>
         </Reveal>
       </header>

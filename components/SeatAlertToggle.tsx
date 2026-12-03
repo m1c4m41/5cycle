@@ -13,7 +13,7 @@ export function SeatAlertToggle({ sectionId, on }: { sectionId: string; on: bool
   const confirmed = state?.ok ? state.notice?.startsWith("We") === true : on;
   const checked = optimistic ?? confirmed;
   return (
-    <form ref={form} action={action} className="flex flex-wrap items-center gap-2">
+    <form ref={form} action={action} data-tour="seat-alert" className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="sectionId" value={sectionId} />
       <input type="hidden" name="on" value={checked ? "0" : "1"} />
       <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-sky-900">

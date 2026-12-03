@@ -129,7 +129,7 @@ export function Timetable({
   const unscheduled = sections.filter((s) => s.meetings.length === 0);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-tour="timetable">
       <div>
         <div>
           <div

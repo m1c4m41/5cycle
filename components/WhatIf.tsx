@@ -48,7 +48,7 @@ export function WhatIf({
 }) {
   const baseById = new Map(base.map((p) => [p.set.id, p]));
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-tour="whatif">
       <p className="text-xs leading-relaxed text-ink-500">
         <span className="mr-1 inline-block h-2 w-4 rounded-sm bg-brand-600 align-middle" /> in your checklist now
         <span className="mx-1 ml-3 inline-block h-2 w-4 rounded-sm bg-brand-300 align-middle" /> adds if you take your
