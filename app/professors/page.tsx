@@ -1,3 +1,4 @@
+import { bounceAdvisor } from "@/lib/advising";
 import Link from "next/link";
 import { get } from "@/lib/db";
 import { SCHOOLS } from "@/lib/constants";
@@ -13,6 +14,7 @@ export const metadata = { title: "Professors" };
 const PAGE_SIZE = 30; // first batch; more load as you scroll
 
 export default async function ProfessorsPage({ searchParams }: { searchParams: Promise<SP> }) {
+  await bounceAdvisor();
   const sp = await searchParams;
   const { q, sort, school } = buildFilters(sp);
   const { rows, total, ayLabel, ayTitle } = await fetchProfessors(sp, 0, PAGE_SIZE);

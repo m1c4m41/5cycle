@@ -81,6 +81,7 @@ export function CourseHistory({
   school,
   activeId,
   addPanel,
+  readOnly = false,
 }: {
   courses: HistoryCourse[];
   currentTerm: string;
@@ -95,6 +96,8 @@ export function CourseHistory({
   activeId?: string;
   /** The "Planned classes" form, shown above the table when a cell's + plan a class is clicked. */
   addPanel?: ReactNode;
+  /** An advisor / mentor viewing a student's schedule: no add, remove or counting links. */
+  readOnly?: boolean;
 }) {
   const placed = courses.filter((c) => c.termId && /^(FA|SP|SU)\d{4}$/.test(c.termId));
   const loose = courses.filter((c) => !placed.includes(c));
@@ -122,9 +125,11 @@ export function CourseHistory({
           <span className="text-emerald-700">✓ = past term</span> ·{" "}
           <span className="rounded border border-ink-400 px-1">solid</span> added ·{" "}
           <span className="rounded border border-dashed border-amber-500 px-1">dashed</span> planned ·{" "}
-          <Link href="/requirements" className="link">
-            See how they count in your checklist →
-          </Link>
+          {!readOnly && (
+            <Link href="/requirements" className="link">
+              See how they count in your checklist →
+            </Link>
+          )}
         </p>
       </div>
 
@@ -172,7 +177,7 @@ export function CourseHistory({
                         </div>
                       )}
                       {here.length === 0 ? (
-                        <AddHere id={id} next={next} past={past} synced={synced.has(id)} />
+                        readOnly ? <span className="text-ink-300">—</span> : <AddHere id={id} next={next} past={past} synced={synced.has(id)} />
                       ) : (
                         <ul className="space-y-1">
                           {here.map((c) => (
@@ -187,7 +192,7 @@ export function CourseHistory({
                               <span className="font-semibold text-ink-800">{c.manual ? c.title : c.code}</span>
                               {!c.manual && <span className="block truncate text-ink-500">{c.title}</span>}
                               <span className="text-ink-400"> {cr(c.credits)} cr</span>
-                              {!past && (
+                              {!past && !readOnly && (
                               <a
                                 href={`${next}${next.includes("?") ? "&" : "?"}count=${encodeURIComponent(c.id)}#whatif`}
                                 className={cn("ml-1 hover:opacity-100", activeId === c.id ? "opacity-100" : "opacity-40")}
@@ -197,7 +202,7 @@ export function CourseHistory({
                                 🎯
                               </a>
                               )}
-                              {c.manual && (
+                              {c.manual && !readOnly && (
                                 <form action={removeManualCourseAction} className="ml-1 inline">
                                   <input type="hidden" name="id" value={c.id} />
                                   <input type="hidden" name="next" value={next} />
@@ -215,7 +220,7 @@ export function CourseHistory({
                           ))}
                           <li className="pt-0.5 text-[10px] font-semibold text-ink-500">
                             {cr(credits)} cr
-                            {synced.has(id) && (
+                            {synced.has(id) && !readOnly && (
                               <>
                                 {" · "}
                                 <Link href={`/planner?term=${id}`} className="link font-normal">
@@ -224,9 +229,11 @@ export function CourseHistory({
                               </>
                             )}
                           </li>
-                          <li>
-                            <AddHere id={id} next={next} past={past} synced={synced.has(id)} />
-                          </li>
+                          {!readOnly && (
+                            <li>
+                              <AddHere id={id} next={next} past={past} synced={synced.has(id)} />
+                            </li>
+                          )}
                         </ul>
                       )}
                     </td>

@@ -1,3 +1,4 @@
+import { bounceAdvisor } from "@/lib/advising";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { get } from "@/lib/db";
@@ -68,6 +69,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 export default async function ProfessorPage({ params }: Params) {
+  await bounceAdvisor();
   const { id } = await params;
   const instructorId = decodeURIComponent(id);
 

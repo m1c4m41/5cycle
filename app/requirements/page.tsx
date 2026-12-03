@@ -8,6 +8,7 @@
  * group, and Educational-Objective / Breadth groups may double-dip a course
  * that already counts elsewhere in the same set.
  */
+import { bounceAdvisor } from "@/lib/advising";
 import Link from "next/link";
 import {
   removeManualCourseAction,
@@ -777,6 +778,7 @@ export default async function RequirementsPage({
 }: {
   searchParams: Promise<SP>;
 }) {
+  await bounceAdvisor();
   const sp = await searchParams;
   const user = await currentUser();
 

@@ -138,7 +138,7 @@ async function loadCurrentUser(): Promise<UserRow | null> {
   if (!token) return null;
   // Session and user in ONE query (this runs on every page, so each round trip saved counts).
   const row = await get<UserRow & { expires_at: number }>(
-    `SELECT u.id, u.email, u.name, u.school, u.grad_year, u.major_id, u.major2_id, u.minor_id, u.track_id, u.advisor,
+    `SELECT u.id, u.email, u.name, u.school, u.grad_year, u.major_id, u.major2_id, u.minor_id, u.track_id, u.advisor, u.role, u.contact_email, u.booking_url,
             s.expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`,
     [token],

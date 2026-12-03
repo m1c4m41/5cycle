@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { guidesOf } from "@/lib/advising";
+import { disconnectAction } from "@/actions/advising";
+import { ConfirmForm } from "@/components/ConfirmForm";
 import { redirect } from "next/navigation";
 import { SCHOOLS, SCHOOL_BY_CODE } from "@/lib/constants";
 import { currentTermId } from "@/lib/ingest";
@@ -53,6 +56,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const user = await currentUser();
   if (!user) redirect("/login?next=%2Fprofile");
+  const guides = isGuestUser(user) ? [] : await guidesOf(user.id);
 
   const err = one(sp.err);
   const ok = one(sp.ok);
@@ -323,12 +327,13 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <label className="label" htmlFor="advisor">
               Advisor
             </label>
+            <p className="mb-1 text-xs text-ink-500">Enter your advisor&rsquo;s email and we send them a request to see your four-year schedule.</p>
             <input
               id="advisor"
               name="advisor"
               defaultValue={v("advisor", user.advisor ?? "")}
               className="input"
-              placeholder="Dr. Medero"
+              placeholder="Dr. Medero, or their email to send a request"
             />
           </div>
 
@@ -342,6 +347,32 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </div>
         </form>
       </section>
+
+      {guides.length > 0 && (
+        <section className="card card-pad mt-4">
+          <h2 className="text-lg font-bold">Your advisors &amp; mentors</h2>
+          <p className="text-xs text-ink-500">They can see your four-year course schedule. Remove them any time.</p>
+          <ul className="mt-2 divide-y divide-ink-100">
+            {guides.map((g) => (
+              <li key={g.id} className="flex items-center gap-3 py-1.5 text-sm">
+                <span className="font-semibold">{g.name}</span>
+                <span className="chip border-ink-300 bg-ink-100 text-ink-600">{g.role === "advisor" ? "Advisor" : "Mentor"}</span>
+                <span className="ml-auto text-xs">
+                  <ConfirmForm
+                    action={disconnectAction}
+                    title={`Remove ${g.name}?`}
+                    message={`${g.name} will no longer be able to see your four-year course schedule. They would need to send a new invite or request to reconnect.`}
+                    buttonLabel="Remove"
+                  >
+                    <input type="hidden" name="id" value={g.id} />
+                    <input type="hidden" name="next" value="/profile" />
+                  </ConfirmForm>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* --------------------------- sample plan tools ------------------------- */}
       <section className="card card-pad flex flex-col gap-4">

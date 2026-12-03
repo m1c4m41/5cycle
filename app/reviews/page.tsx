@@ -1,3 +1,4 @@
+import { bounceAdvisor } from "@/lib/advising";
 import Link from "next/link";
 import { allReviews } from "@/lib/read";
 import { currentUser } from "@/lib/session";
@@ -12,6 +13,7 @@ type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.toString().trim() ?? "";
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<SP> }) {
+  await bounceAdvisor();
   const sp = await searchParams;
   const user = await currentUser();
   const mineOnly = Boolean(user) && one(sp.mine) === "1";

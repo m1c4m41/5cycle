@@ -107,6 +107,9 @@ CREATE TABLE IF NOT EXISTS users (
   advisor       TEXT,
   email_verified_at TEXT,                  -- set once they enter the emailed code
   notify_email  INTEGER NOT NULL DEFAULT 0, -- 1 = email me when a seat opens
+  role          TEXT NOT NULL DEFAULT 'student', -- 'student' | 'advisor'
+  contact_email TEXT,                      -- shown to the students they advise / mentor
+  booking_url   TEXT,                      -- Calendly (or similar) link, same audience
   created_at    TEXT NOT NULL
 );
 
@@ -355,3 +358,30 @@ CREATE TABLE IF NOT EXISTS admin_credentials (
   transports    TEXT,                      -- JSON array
   created_at    TEXT NOT NULL
 );
+
+
+-- Advising: advisor -> mentor (a student) -> mentee, plus direct advisor <-> student links.
+-- role 'mentor': parent is an advisor, child is the student serving as their mentor.
+-- role 'mentee': parent is a mentor, child is the student they mentor.
+-- role 'advisee': parent is an advisor a student asked for directly.
+CREATE TABLE IF NOT EXISTS advising_links (
+  parent_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  child_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role       TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (parent_id, child_id)
+);
+CREATE INDEX IF NOT EXISTS idx_advising_child ON advising_links(child_id);
+
+-- Emailed links. kind 'mentor' / 'mentee' expire after 24h; 'advisor_request' (a student
+-- asking an advisor) never expires. The link only works for the invited email address.
+CREATE TABLE IF NOT EXISTS advising_invites (
+  token      TEXT PRIMARY KEY,
+  kind       TEXT NOT NULL,
+  from_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_email   TEXT NOT NULL,
+  expires_at INTEGER,
+  used_at    TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_advising_inv_from ON advising_invites(from_id);

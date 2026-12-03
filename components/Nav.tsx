@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { GuestKeepAlive } from "@/components/GuestKeepAlive";
 import { logoutAction } from "@/actions/auth";
 import { schoolShort } from "@/lib/util";
+import { isMentor } from "@/lib/advising";
 
 const LINKS = [
   { href: "/catalog", label: "Catalog" },
@@ -19,6 +20,7 @@ const LINKS = [
 export async function Nav() {
   const user = await currentUser();
   const [unread, latestId] = user ? await Promise.all([unreadCount(user.id), latestUnreadId(user.id)]) : [0, null];
+  const links = user?.role === "advisor" ? [{ href: "/catalog", label: "Catalog" }, { href: "/advisor", label: "Advising" }] : [...LINKS, ...(user && (await isMentor(user.id)) ? [{ href: "/mentor", label: "Mentor" }] : [])];
   return (
     <header className="sticky top-0 z-30 px-3 pb-1 pt-2 sm:px-6">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2">
@@ -30,7 +32,7 @@ export async function Nav() {
         </Link>
 
         <div className="glass order-last flex h-11 w-full items-center overflow-x-auto rounded-2xl px-1.5 lg:order-none lg:w-auto lg:overflow-visible">
-          <NavTabs links={LINKS} />
+          <NavTabs links={links} />
         </div>
 
         <div className="glass ml-auto flex h-11 items-center gap-2 rounded-2xl px-3 text-sm">

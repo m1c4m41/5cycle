@@ -5,6 +5,7 @@
  * Mutations go through Server Actions (see lib/server.ts for why the browser
  * never calls /api/* directly in this sandbox).
  */
+import { bounceAdvisor } from "@/lib/advising";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -55,6 +56,8 @@ import type { ManualCourse, RequirementSet, Section, SetProgress } from "@/lib/t
 import { currentTermId } from "@/lib/ingest";
 import { refreshInBackground } from "@/lib/refresh";
 import { defaultTerm, preferredTerm } from "@/lib/term-pref";
+import { guidesOf } from "@/lib/advising";
+import { GuideCards } from "@/components/GuideCards";
 import { TermRemember } from "@/components/TermRemember";
 import { Explain } from "@/components/Explain";
 import { permNeededFor } from "@/lib/perm";
@@ -109,6 +112,7 @@ function emptySummary(termId: string): TermSummary {
 }
 
 export default async function PlannerPage({ searchParams }: { searchParams: Promise<SP> }) {
+  await bounceAdvisor();
   const user = await currentUser();
   const sp = await searchParams;
 
@@ -135,6 +139,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     user ? alertSectionIds(user.id) : Promise.resolve(new Set<string>()),
   ]);
   const sections = enrollments.map((e) => e.section);
+  const guides = user && !isGuestUser(user) ? await guidesOf(user.id) : [];
   // Manually entered courses (study-abroad classes, transfer credit,
   // create-your-own) show up alongside catalog sections for this term.
   const manualSections = user
@@ -657,6 +662,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                   ) : null
                 }
               />
+              <GuideCards guides={guides} />
               </>
             )}
           </section>

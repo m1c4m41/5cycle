@@ -29,6 +29,7 @@ import {
 import crypto from "node:crypto";
 import { get, nowIso, run, tx } from "@/lib/db";
 import { mailConfigured, sendEmail } from "@/lib/notify";
+import { createInvite } from "@/lib/advising";
 import { listSets, pruneAssignments } from "@/lib/requirements";
 import { inferSchoolFromEmail } from "@/lib/util";
 import { applySamplePlan, buildSamplePlan } from "@/lib/sample";
@@ -129,6 +130,23 @@ export async function signupAction(
     else url.searchParams.set("err", pending.error ?? "");
   }
   return verifyThenGo(res.id, formStr(fd, "email").toLowerCase(), url.pathname + url.search);
+}
+
+/** Advisor account (5cycle.app/advisor): same sign-up, role = advisor, then verify the email. */
+export async function advisorSignupAction(fd: FormData): Promise<void> {
+  assertActionsEnabled();
+  const email = formStr(fd, "email").toLowerCase();
+  let school = formStr(fd, "school").toUpperCase();
+  if (!SCHOOL_BY_CODE[school]) school = inferSchoolFromEmail(email) ?? "";
+  const back = (err: string): never => redirect(`/advisor?err=${encodeURIComponent(err)}&keep_name=${encodeURIComponent(formStr(fd, "name"))}&keep_email=${encodeURIComponent(email)}`);
+  if (!SCHOOL_BY_CODE[school]) back("Choose your campus (or use your school email and it is picked for you).");
+  const res = await createUser({ name: formStr(fd, "name"), email, password: formStr(fd, "password"), school });
+  if (!res.ok) back(res.error ?? "Could not create the account.");
+  const id = (res as { ok: true; id: string }).id;
+  await run("UPDATE users SET role = 'advisor' WHERE id = ?", [id]);
+  await startSession(id);
+  revalidateAll();
+  return verifyThenGo(id, email, "/advisor");
 }
 
 /* --------------------------- no-account start --------------------------- */
@@ -284,6 +302,14 @@ export async function updateProfileAction(
     advisor: formStr(fd, "advisor") || null,
   });
 
+  // An email in the advisor box sends that advisor a request (a link that never expires).
+  const advisorText = formStr(fd, "advisor");
+  let advisorNotice = "";
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(advisorText) && advisorText.toLowerCase() !== (user.advisor ?? "").toLowerCase()) {
+    const r = await createInvite(user, "advisor_request", advisorText);
+    advisorNotice = r.ok ? ` We sent ${advisorText.toLowerCase()} a request to be your advisor.` : ` Advisor request not sent: ${r.error}`;
+  }
+
   // Manual assignments pointing at sets the profile no longer tracks are stale.
   await pruneAssignments(
     user.id,
@@ -294,8 +320,8 @@ export async function updateProfileAction(
   return {
     ok: true,
     notice: major2Id
-      ? "Profile saved. Your checklist now tracks both majors, the minor and your GE."
-      : "Profile saved. Your checklist now tracks that program.",
+      ? `Profile saved. Your checklist now tracks both majors, the minor and your GE.${advisorNotice}`
+      : `Profile saved. Your checklist now tracks that program.${advisorNotice}`,
   };
 }
 

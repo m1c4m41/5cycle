@@ -184,6 +184,9 @@ export type UserRow = {
   /** Pre-health track (a requirement set of kind 'track'). */
   track_id: string | null;
   advisor: string | null;
+  role: "student" | "advisor";
+  contact_email: string | null;
+  booking_url: string | null;
 };
 
 export type ReviewRow = {
