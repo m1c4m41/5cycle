@@ -1,6 +1,15 @@
-# Public site: HTTPS (automatic certificate) in front of the 5Cycle app on this machine.
-# Add more names to this line (e.g. a custom domain pointed at the VM) as needed.
-fivecycle-db.northcentralus.cloudapp.azure.com {
+# Public site: HTTPS (automatic certificates) in front of the 5Cycle app on this machine.
+5cycle.app {
   encode zstd gzip
+  header Strict-Transport-Security "max-age=31536000"
   reverse_proxy host.docker.internal:3000
+}
+
+www.5cycle.app {
+  redir https://5cycle.app{uri} permanent
+}
+
+# The old Azure address keeps working and sends people to the real domain.
+fivecycle-db.northcentralus.cloudapp.azure.com {
+  redir https://5cycle.app{uri} permanent
 }
