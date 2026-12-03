@@ -47,6 +47,7 @@ function AddHere({ id, next, past, synced }: { id: string; next: string; past: b
       <a
         href={`${next}${sep}add=${id}#plan-add`}
         className="block text-ink-400 hover:text-brand-700"
+        data-tour="plan-link"
         title={`Plan a class for ${termLabel(id)}`}
       >
         + plan a class
@@ -113,7 +114,7 @@ export function CourseHistory({
   const totalCredits = courses.reduce((a, c) => a + c.credits, 0);
 
   return (
-    <section aria-label="Course schedule" className="card card-pad space-y-3">
+    <section aria-label="Course schedule" className="card card-pad space-y-3" data-tour="four-year">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">Course schedule</h2>
         <p className="text-xs text-ink-500">

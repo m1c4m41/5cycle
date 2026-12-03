@@ -375,6 +375,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               <ScrollOnMount id="plan-add" />
               <form
                 id="plan-add"
+                data-tour="plan-form"
                 action={addManualCourseAction}
                 className="scroll-mt-20 space-y-3 rounded-lg border border-brand-300 bg-brand-50/40 p-3"
               >

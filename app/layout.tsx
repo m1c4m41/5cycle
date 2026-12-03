@@ -45,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ScrollKeeper />
         </Suspense>
         <Nav />
-        <Tour />
+        <Tour signedIn={!!user} hasTrack={!!user?.track_id} />
         <VerifyBanner />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
         <footer className="mt-12 border-t border-ink-200 bg-white">

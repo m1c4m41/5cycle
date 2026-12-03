@@ -41,7 +41,7 @@ export function EnrollButton({
   const conflict = !addState?.ok && (addState?.error ?? "").includes("conflict");
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2" data-tour="add">
       {inPlan ? (
         <form action={removeAction}>
           <input type="hidden" name="sectionId" value={sectionId} />

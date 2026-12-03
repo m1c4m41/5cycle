@@ -1315,7 +1315,7 @@ export default async function RequirementsPage({
                         )}
                       </div>
 
-                      <details className="mt-2">
+                      <details className="mt-2" data-tour="counting-details">
                         <summary className="cursor-pointer select-none text-xs font-semibold text-ink-700">
                           {currentIds.length > 0
                             ? "Edit the checked boxes"

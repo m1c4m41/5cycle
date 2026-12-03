@@ -330,7 +330,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
             </Link>
           )}
           {user && (
-            <Link href={`/catalog?term=${encodeURIComponent(term)}&fill=1`} className="btn-ghost">
+            <Link href={`/catalog?term=${encodeURIComponent(term)}&fill=1`} className="btn-ghost" data-tour="fill-gaps">
               Find classes for my empty time slots →
             </Link>
           )}
