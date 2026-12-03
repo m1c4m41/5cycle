@@ -45,18 +45,20 @@ export function SeatsMeter({ s }: { s: Section }) {
           style={{ width: `${pct}%` }}
         />
       </span>
-      <span className={cn("text-xs tabular-nums", left === 0 ? "text-red-700" : "text-ink-600")}>
-        {left === 0 ? "Full" : `${left} open`}
-        <span className="hidden text-ink-400 sm:inline"> / {total}</span>
-        {over > 0 && (
-          <span
-            className="ml-1 font-semibold text-amber-700"
-            title={`${filled} registered for ${total} seats: ${over} over because of accepted perms`}
-          >
-            {filled}/{total} · +{over} over
-          </span>
-        )}
-      </span>
+      {over > 0 ? (
+        // More people than seats (accepted perms): just the ratio.
+        <span
+          className="text-xs font-semibold tabular-nums text-red-700"
+          title={`${filled} registered for ${total} seats: ${over} over because of accepted perms`}
+        >
+          {filled}/{total}
+        </span>
+      ) : (
+        <span className={cn("text-xs tabular-nums", left === 0 ? "text-red-700" : "text-ink-600")}>
+          {left === 0 ? "Full" : `${left} open`}
+          <span className="hidden text-ink-400 sm:inline"> / {total}</span>
+        </span>
+      )}
     </span>
   );
 }
