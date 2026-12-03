@@ -2,6 +2,8 @@ import Link from "next/link";
 import { SCHOOLS } from "@/lib/constants";
 import { adminSnapshot } from "@/lib/read";
 import { FeatureTours } from "@/components/FeatureTours";
+import { Reveal } from "@/components/Reveal";
+import { SegmentDots } from "@/components/SegmentDots";
 
 /**
  * Landing page. Server component on purpose: the numbers below are read from
@@ -13,6 +15,8 @@ export const dynamic = "force-dynamic";
 
 /** The five undergraduate colleges. CGU is a graduate campus, so it is excluded. */
 const FIVE_C = SCHOOLS.filter((s) => s.code !== "CG");
+/** Left-to-right order of the campus arches. */
+const ARCH_ORDER = ["CM", "SC", "PZ", "PO", "HM"] as const;
 
 function Stat({ n, label }: { n: string; label: string }) {
   return (
@@ -92,19 +96,32 @@ export default async function HomePage() {
 
   const sectionsBySchool = new Map(stats.bySchool.map((r) => [r.school, Number(r.n)]));
 
-  return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
-      {/* ------------------------------- hero ------------------------------- */}
-      <header className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Plan a year at the Claremont Colleges in one tab
-        </h1>
-        <p className="max-w-3xl text-base text-ink-600">
-          5Cycle puts the whole 5C catalog, your GE / major / minor checklist, a weekly timetable
-          with conflict detection, cross-registration perm links and professor reviews in one place.
-        </p>
+  const SEGMENTS = [
+    { id: "top", label: "Start" },
+    { id: "colleges", label: "The colleges" },
+    { id: "provide", label: "What we provide" },
+    { id: "updates", label: "Updates & tutorials" },
+    { id: "limits", label: "Limitations" },
+  ];
 
-        <div className="flex flex-wrap gap-2">
+  return (
+    <div className="mx-auto max-w-7xl space-y-20 px-4 py-8 sm:space-y-28 sm:px-6">
+      <SegmentDots segments={SEGMENTS} />
+
+      {/* ------------------------------- hero ------------------------------- */}
+      <header id="top" className="flex min-h-[calc(100vh-9rem)] scroll-mt-24 flex-col justify-center space-y-4">
+        <Reveal>
+          <h1 className="max-w-4xl text-4xl font-bold leading-[1.05] tracking-tight text-ink-900 sm:text-6xl">
+            Plan a year at the Claremont Colleges in one tab
+          </h1>
+        </Reveal>
+        <Reveal delay={80}>
+          <p className="max-w-3xl text-base text-ink-600 sm:text-lg">
+            5Cycle puts the whole 5C catalog, your GE / major / minor checklist, a weekly timetable
+            with conflict detection, cross-registration perm links and professor reviews in one place.
+          </p>
+        </Reveal>
+        <Reveal delay={160} className="flex flex-wrap gap-2 pt-2">
           <Link href="/catalog" className="btn-primary">
             Browse the catalog
           </Link>
@@ -114,123 +131,138 @@ export default async function HomePage() {
           <Link href="/professors" className="btn-secondary">
             Professor reviews
           </Link>
-        </div>
+        </Reveal>
+      </header>
 
-        {/* Real numbers, read from the local catalog on this request. */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+      {/* --------------------------- campus arches --------------------------- */}
+      <section id="colleges" className="scroll-mt-24 space-y-6">
+        <Reveal className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight text-ink-900">Five colleges, one catalog</h2>
+            <p className="mt-1 text-sm text-ink-600">Pick a campus to browse the classes it teaches.</p>
+          </div>
+          <span className="text-xs text-ink-500">Section counts are by teaching campus, current catalog.</span>
+        </Reveal>
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+          {ARCH_ORDER.map((code, i) => {
+            const s = FIVE_C.find((x) => x.code === code)!;
+            return (
+              <Reveal as="li" key={s.code} delay={i * 110} className="group">
+                <Link href={`/catalog?school=${s.code}`} className="block" aria-label={`Browse ${s.name} classes`}>
+                  <div className="aspect-[3/4] overflow-hidden rounded-t-full transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-xl">
+                    <img
+                      src={`/campus/${s.code.toLowerCase()}.jpg`}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full rounded-t-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="mt-3 text-center">
+                    <span className="mx-auto mb-1.5 block h-1 w-8 rounded-full" style={{ background: s.accent }} aria-hidden />
+                    <p className="text-lg font-bold tracking-tight text-ink-900 group-hover:underline">{s.short}</p>
+                    <p className="text-xs text-ink-600">{s.name}</p>
+                    <p className="mt-0.5 text-xs font-semibold text-ink-700">
+                      {(sectionsBySchool.get(s.code) ?? 0).toLocaleString()} sections
+                    </p>
+                  </div>
+                </Link>
+                <p className="mt-1 text-center text-[11px] text-ink-500">
+                  GE codes start with <span className="font-mono">{s.gePrefix}</span> ·{" "}
+                  <a className="link" href={s.registrarUrl} target="_blank" rel="noreferrer">
+                    registrar
+                  </a>
+                </p>
+              </Reveal>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* --------------------------- what we provide --------------------------- */}
+      <section id="provide" className="scroll-mt-24 space-y-8">
+        <Reveal>
+          <h2 className="text-3xl font-bold tracking-tight text-ink-900">What we provide</h2>
+        </Reveal>
+
+        {/* Real numbers, read from the catalog on this request. */}
+        <Reveal className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <Stat n={stats.sections.toLocaleString()} label="sections" />
           <Stat n={stats.courses.toLocaleString()} label="distinct courses" />
           <Stat n={stats.instructors.toLocaleString()} label="professors" />
           <Stat n={stats.areas.toLocaleString()} label="course areas" />
           <Stat n={snap.requirementSets.toLocaleString()} label="requirement sets" />
           <Stat n={stats.reviews.toLocaleString()} label="student reviews" />
-        </div>
-      </header>
+        </Reveal>
 
-      {/* --------------------------- campus strip --------------------------- */}
-      <section className="card card-pad space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-ink-900">Five colleges, one catalog</h2>
-          <span className="text-xs text-ink-500">
-            Section counts are by teaching campus, current catalog.
-          </span>
-        </div>
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-          {FIVE_C.map((s) => (
-            <li key={s.code} className="rounded-lg border border-ink-200 bg-ink-50 p-3">
-              <div className="flex items-center gap-2">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ background: s.accent }}
-                  aria-hidden
-                />
-                <a
-                  className="text-sm font-bold text-ink-900 hover:underline"
-                  href={`/catalog?school=${s.code}`}
-                >
-                  {s.short}
-                </a>
-                <span className="ml-auto font-mono text-xs text-ink-600">
-                  {(sectionsBySchool.get(s.code) ?? 0).toLocaleString()}
-                </span>
-              </div>
-              <p className="mt-1 text-xs leading-snug text-ink-600">{s.name}</p>
-              <p className="mt-1 text-[11px] text-ink-500">
-                GE area codes start with <span className="font-mono">{s.gePrefix}</span> ·{" "}
-                <a className="link" href={s.registrarUrl} target="_blank" rel="noreferrer">
-                  registrar
-                </a>
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* ----------------------------- features ----------------------------- */}
-      <section className="grid gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Left: what's in it */}
-        <div className="space-y-3 lg:col-span-7">
-          <h2 className="text-lg font-bold tracking-tight">What&apos;s in it</h2>
-          <div className="grid gap-3">
-            {FEATURES.map((f) => (
-              <article key={f.title} className="card card-pad flex flex-col gap-2">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((f, i) => (
+            <Reveal key={f.title} delay={(i % 3) * 90}>
+              <article className="card card-pad flex h-full flex-col gap-2">
                 <h3 className="text-sm font-bold text-ink-900">{f.title}</h3>
                 <p className="text-sm leading-relaxed text-ink-600">{f.body}</p>
-                <Link href={f.href} className="link mt-auto self-start text-xs">
+                <Link href={f.href} className="link mt-auto self-start pt-1 text-xs">
                   {f.cta}
                 </Link>
               </article>
-            ))}
-          </div>
+            </Reveal>
+          ))}
         </div>
 
-        {/* Right: updates and neat features */}
-        <aside className="space-y-4 lg:col-span-5" aria-label="Updates and neat features">
-          <section className="card card-pad space-y-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-lg font-bold tracking-tight">What&apos;s new</h2>
-              <span className="chip border-brand-300 bg-white text-brand-700">Updates</span>
-            </div>
-            <ul className="space-y-3">
-              {UPDATES.map((u) => (
-                <li key={u.title} className="flex gap-3">
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-hidden />
+        <Reveal>
+          <div className="card card-pad space-y-3">
+            <h3 className="text-lg font-bold tracking-tight">How it works</h3>
+            <ol className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+              {STEPS.map((step, i) => (
+                <li key={step.title} className="flex gap-3 rounded-lg border border-ink-200 bg-ink-50 p-3">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white">
+                    {i + 1}
+                  </span>
                   <span>
-                    <span className="block text-sm font-semibold text-ink-900">
-                      {u.title} <span className="ml-1 text-[11px] font-normal text-ink-400">{u.when}</span>
-                    </span>
-                    <span className="block text-xs leading-relaxed text-ink-600">{u.body}</span>
+                    <span className="block text-sm font-semibold text-ink-900">{step.title}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-ink-600">{step.body}</span>
                   </span>
                 </li>
               ))}
-            </ul>
-          </section>
-          <FeatureTours />
-        </aside>
+            </ol>
+          </div>
+        </Reveal>
       </section>
 
-      {/* --------------------------- how it works --------------------------- */}
-      <section className="card card-pad space-y-3">
-        <h2 className="text-lg font-bold tracking-tight">How it works</h2>
-        <ol className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((step, i) => (
-            <li key={step.title} className="flex gap-3 rounded-lg border border-ink-200 bg-ink-50 p-3">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white">
-                {i + 1}
-              </span>
-              <span>
-                <span className="block text-sm font-semibold text-ink-900">{step.title}</span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-ink-600">
-                  {step.body}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
+      {/* ------------------------- updates and tutorials ------------------------- */}
+      <section id="updates" className="scroll-mt-24 space-y-6">
+        <Reveal>
+          <h2 className="text-3xl font-bold tracking-tight text-ink-900">Updates &amp; tutorials</h2>
+        </Reveal>
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          <Reveal>
+            <section className="card card-pad space-y-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-lg font-bold tracking-tight">What&apos;s new</h3>
+                <span className="chip border-brand-300 bg-white text-brand-700">Updates</span>
+              </div>
+              <ul className="space-y-3">
+                {UPDATES.map((u) => (
+                  <li key={u.title} className="flex gap-3">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-hidden />
+                    <span>
+                      <span className="block text-sm font-semibold text-ink-900">
+                        {u.title} <span className="ml-1 text-[11px] font-normal text-ink-400">{u.when}</span>
+                      </span>
+                      <span className="block text-xs leading-relaxed text-ink-600">{u.body}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </Reveal>
+          <Reveal delay={120}>
+            <FeatureTours />
+          </Reveal>
+        </div>
       </section>
 
       {/* --------------------------- limitations ---------------------------- */}
-      <section className="card space-y-3 border-amber-300 bg-amber-50/60 card-pad">
+      <section id="limits" className="card scroll-mt-24 space-y-3 border-amber-300 bg-amber-50/60 card-pad">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-bold tracking-tight text-ink-900">
             What this is <em>not</em> — read before you trust it
