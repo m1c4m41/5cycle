@@ -56,6 +56,7 @@ import { currentTermId } from "@/lib/ingest";
 import { refreshInBackground } from "@/lib/refresh";
 import { preferredTerm } from "@/lib/term-pref";
 import { TermRemember } from "@/components/TermRemember";
+import { Explain } from "@/components/Explain";
 import { permNeededFor } from "@/lib/perm";
 import {
   formatCredits,
@@ -439,12 +440,16 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           {manualTerm && <ScrollOnMount id="manual-add" />}
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 className="text-lg font-bold">Enter Course Manually</h2>
-            <p className="max-w-3xl text-xs leading-relaxed text-ink-500">
-              For classes that aren&apos;t in the catalog: a summer class, transfer credit, or a
-              create-your-own designation. Studying abroad? Use the “🌍 Study abroad” menu on the Course
-              schedule to mark the term — it gets a 🌍 label there — then type that term&apos;s
-              classes here.
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 text-xs text-ink-500">
+              For classes that aren&apos;t in the catalog.
+              <Explain label="When to use this" title="Entering a course by hand">
+                <p>Use it for a summer class, transfer credit, or a create-your-own designation.</p>
+                <p>
+                  Studying abroad? Use the “🌍 Study abroad” menu on the Course schedule to mark the term
+                  (it gets a 🌍 label there), then type that term&apos;s classes here.
+                </p>
+              </Explain>
+            </div>
           </div>
           <input type="hidden" name="next" value={selfHref} />
           <div className="flex flex-wrap items-end gap-2">
@@ -910,10 +915,12 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                     </li>
                   ))}
               </ul>
-              <p className="text-xs text-ink-500">
-                Cross-registration caps are set per campus per term — this is a planning number,
-                not permission from your registrar.
-              </p>
+              <Explain label="About these numbers" title="Cross-registration credits">
+                <p>
+                  Cross-registration caps are set per campus per term. This is a planning number, not
+                  permission from your registrar.
+                </p>
+              </Explain>
             </section>
           )}
         </div>

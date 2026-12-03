@@ -55,6 +55,7 @@ import type {
   SetProgress,
 } from "@/lib/types";
 import { cn, formatCredits, schoolShort, termLabel, truncate } from "@/lib/util";
+import { Explain } from "@/components/Explain";
 
 /** Where each college publishes its double-counting rules. */
 const POLICY_LINKS: Record<string, string> = {
@@ -1133,11 +1134,16 @@ export default async function RequirementsPage({
       {!user && (
         <section className="card card-pad border-brand-300 bg-ink-50">
           <p className="font-semibold text-ink-900">Want your own checklist?</p>
-          <p className="mt-1 text-sm leading-relaxed text-ink-700">
-            Sign up (or sign in) and 5Cycle drives this page from your campus, major and minor plus
-            the sections you place in the planner — including courses taken at all five campuses. The
-            preview below is read-only and shows nothing ticked.
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink-700">
+            Sign up to get a checklist that fills itself in.
+            <Explain label="How it works" title="Your own checklist">
+              <p>
+                5Cycle drives this page from your campus, major and minor plus the sections you place in
+                the planner, including courses taken at all five campuses.
+              </p>
+              <p>The preview below is read-only and shows nothing ticked.</p>
+            </Explain>
+          </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link href="/signup" className="btn-primary">
               Create account
@@ -1161,12 +1167,19 @@ export default async function RequirementsPage({
               Open planner →
             </Link>
           </div>
-          <p className="mt-1 text-xs text-ink-500">
-            Everything you have saved or entered by hand (📦 transfer, ✏️ create-your-own) so far.
-            The checklist below counts all of it by default (switch to “This term only” to audit a
-            single term — manual courses under a term you haven't synced only appear in the
-            all-terms view).
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-ink-500">
+            Everything you have saved or entered by hand so far.
+            <Explain label="What counts" title="What the checklist counts">
+              <p>
+                Everything you have saved or entered by hand (📦 transfer, ✏️ create-your-own). The
+                checklist below counts all of it by default.
+              </p>
+              <p>
+                Switch to “This term only” to audit a single term. Manual courses under a term you
+                haven&apos;t synced only appear in the all-terms view.
+              </p>
+            </Explain>
+          </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {planTerms.map((t) => {
               const list = plannedAll.filter((s) => termOf(s) === t);
@@ -1410,10 +1423,12 @@ export default async function RequirementsPage({
           minorSets.map((p) => renderSet(p, term))
         ) : user ? (
           <div className="card card-pad flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-ink-600">
-              You haven&apos;t chosen a minor. Minors are optional at most 5C campuses — add one only
-              if you plan to graduate with it.
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 text-sm text-ink-600">
+              You haven&apos;t chosen a minor.
+              <Explain label="Do I need one?" title="Minors">
+                <p>Minors are optional at most 5C campuses. Add one only if you plan to graduate with it.</p>
+              </Explain>
+            </div>
             <Link href="/profile" className="btn-secondary">
               Choose a minor in your profile →
             </Link>
@@ -1466,11 +1481,16 @@ export default async function RequirementsPage({
               );
             })}
           </ul>
-          <p className="text-xs text-ink-500">
-            General guidance, not official policy — departments can set stricter or looser rules.
-            Confirm with your college&rsquo;s catalog and your department before you count a course
-            twice.
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 text-xs text-ink-500">
+            General guidance, not official policy.
+            <Explain label="Read this" title="Counting a course twice">
+              <p>Departments can set stricter or looser rules than the ones shown here.</p>
+              <p>
+                Confirm with your college&rsquo;s catalog and your department before you count a course
+                twice.
+              </p>
+            </Explain>
+          </div>
         </div>
       </section>
 

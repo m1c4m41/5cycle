@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import type { GroupProgress, Section, SetProgress } from "@/lib/types";
 import { cn } from "@/lib/util";
+import { Explain } from "@/components/Explain";
 
 const KIND_LABEL: Record<string, string> = { ge: "GE", major: "Major", minor: "Minor", track: "Pre-health" };
 
@@ -53,10 +54,12 @@ export function WhatIf({
         <span className="mx-1 ml-3 inline-block h-2 w-4 rounded-sm bg-brand-300 align-middle" /> adds if you take your
         pinned 📌 classes. Use 🎯 next to a class in your Course schedule to choose what it counts for.
       </p>
-      <p className="text-xs leading-relaxed text-ink-500">
-        Counted in 5C credits, not class headcount: a half-credit class fills half a course, and an HMC 3-credit class
-        counts as 1.
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3 text-xs text-ink-500">
+        Counted in 5C credits.
+        <Explain label="What does that mean?" title="5C credits, not headcount">
+          <p>A half-credit class fills half a course, and an HMC 3-credit class counts as 1.</p>
+        </Explain>
+      </div>
       {picker}
       <ul className="space-y-3">
         {whatIf.map((p) => {
@@ -148,11 +151,16 @@ export function WhatIf({
         })}
       </ul>
       {!hasPlanned && (
-        <p className="text-xs text-ink-500">
-          No pinned classes yet, so the shaded part is empty. Add a class you want to take (📌 Want to take, in a term
-          of your Course schedule) to see what it would change. Once you add a real section from the catalog, it moves
-          into your checklist.
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 text-xs text-ink-500">
+          No pinned classes yet, so the shaded part is empty.
+          <Explain label="How to pin one" title="Pin a class you want to take">
+            <p>
+              Add a class you want to take (📌 Want to take, in a term of your Course schedule) to see what it
+              would change.
+            </p>
+            <p>Once you add a real section from the catalog, it moves into your checklist.</p>
+          </Explain>
+        </div>
       )}
     </div>
   );

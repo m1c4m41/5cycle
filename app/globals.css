@@ -381,6 +381,22 @@ body {
   pointer-events: none;
 }
 
+/* Pop-out explanations (components/Explain.tsx) */
+dialog.explain::backdrop {
+  background: rgb(15 20 30 / 0.35);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+dialog.explain[open] {
+  animation: explain-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes explain-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
 /* Landing page: segments fade and lift in as they scroll into view. */
 .reveal {
   opacity: 0;
@@ -401,8 +417,22 @@ body {
 
 /* Reusable component classes */
 @layer components {
+  /* Glassy surfaces: translucent, bright inner edge, soft long shadow. No backdrop blur
+     here on purpose: hundreds of cards would make scrolling slow (blur is kept for the top bar). */
   .card {
-    @apply rounded-xl border border-ink-200 bg-white shadow-sm;
+    @apply rounded-2xl border border-ink-200/70;
+    background-color: color-mix(in srgb, var(--app-surface) 78%, transparent);
+    background-image: linear-gradient(145deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.75),
+      0 1px 2px rgb(0 0 0 / 0.04),
+      0 14px 34px -22px color-mix(in srgb, var(--school, #1a1d24) 40%, transparent);
+  }
+  :root[data-theme="dark"] .card {
+    background-image: linear-gradient(145deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 55%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 14px 34px -22px rgb(0 0 0 / 0.7);
   }
   .card-pad {
     @apply p-4 sm:p-5;
@@ -414,15 +444,20 @@ body {
   .btn-secondary,
   .btn-ghost,
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2
-      text-sm font-semibold transition-colors disabled:cursor-not-allowed
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2
+      text-sm font-semibold transition-all disabled:cursor-not-allowed
       disabled:opacity-50;
   }
   .btn-primary {
     @apply bg-brand-600 text-white hover:bg-brand-700;
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 60%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 6px 14px -8px var(--color-brand-600);
   }
   .btn-secondary {
-    @apply border border-ink-300 bg-white text-ink-800 hover:bg-ink-100;
+    @apply border border-ink-300/80 text-ink-800 hover:bg-white;
+    background-color: color-mix(in srgb, var(--app-surface) 70%, transparent);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7);
   }
   .btn-ghost {
     @apply text-ink-600 hover:bg-ink-100;
@@ -431,9 +466,11 @@ body {
     @apply bg-red-600 text-white hover:bg-red-700;
   }
   .input {
-    @apply w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm
+    @apply w-full rounded-xl border border-ink-300/80 px-3 py-2 text-sm
       text-ink-900 outline-none placeholder:text-ink-400
       focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20;
+    background-color: color-mix(in srgb, var(--app-surface) 80%, transparent);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.05);
   }
   .label {
     @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-500;
