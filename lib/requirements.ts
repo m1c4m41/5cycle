@@ -37,7 +37,7 @@ import type {
 } from "./types";
 import { schoolShort, termLabel as termLabelOf } from "./util";
 import { applySequenceOverrides } from "./sequences";
-import { PREHEALTH_SETS } from "./prehealth";
+import { PREHEALTH_SETS, SCHOOL_TRACK_VARIANTS, isTrackVariant } from "./prehealth";
 import { SELF_DESIGNED_SETS } from "./selfdesigned";
 
 const BUILTIN_SETS = [...PREHEALTH_SETS, ...SELF_DESIGNED_SETS];
@@ -463,7 +463,7 @@ export async function listSets(filter: { school?: string; kind?: string } = {}):
     `SELECT * FROM requirement_sets ${clause} ORDER BY kind ASC, name ASC`,
     params,
   );
-  return attachGroups(rows);
+  return attachGroups(rows.filter((r) => !isTrackVariant(r.id)));
 }
 
 async function attachGroups(rows: Omit<RequirementSet, "groups">[]): Promise<RequirementSet[]> {
@@ -486,14 +486,28 @@ export type UserPrograms = {
 const setsForPrograms = cache(
   async (school: string, major: string, major2: string, minor: string, track: string): Promise<RequirementSet[]> => {
     await ensureBuiltinSets();
-    const ids = [`ge-${school}`, major, major2, minor, track].filter(Boolean);
+    const variant = SCHOOL_TRACK_VARIANTS[`${school}:${track}`];
+    const ids = [`ge-${school}`, major, major2, minor, variant ?? track].filter(Boolean);
     const ph = ids.map(() => "?").join(",");
     const rows = await all<Omit<RequirementSet, "groups">>(
       `SELECT * FROM requirement_sets WHERE id IN (${ph})`,
       ids,
     );
     const byId = new Map(rows.map((r) => [r.id, r]));
-    return attachGroups(ids.map((id) => byId.get(id)).filter(Boolean) as Omit<RequirementSet, "groups">[]);
+    const sets = await attachGroups(ids.map((id) => byId.get(id)).filter(Boolean) as Omit<RequirementSet, "groups">[]);
+    if (!variant) return sets;
+    // The student just sees their normal track; only the requirements differ.
+    const base = await get<{ name: string }>("SELECT name FROM requirement_sets WHERE id = ?", [track]);
+    return sets.map((st) =>
+      st.id !== variant
+        ? st
+        : {
+            ...st,
+            id: track,
+            name: base?.name ?? st.name,
+            groups: st.groups.map((g) => ({ ...g, id: g.id.replace(`${variant}::`, `${track}::`) })),
+          },
+    );
   },
 );
 

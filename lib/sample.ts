@@ -8,7 +8,7 @@
  */
 import { newId, nowIso, run, tx } from "./db";
 import { sectionsForTerm } from "./catalog";
-import { groupMatches, listSets } from "./requirements";
+import { groupMatches, setsForUser } from "./requirements";
 import { findConflicts } from "./schedule";
 import type { Section, UserRow } from "./types";
 
@@ -26,14 +26,7 @@ export async function buildSamplePlan(
   termId: string,
   maxCourses = 5,
 ): Promise<PlanChoice[]> {
-  const sets = (await listSets()).filter(
-    (s) =>
-      s.id === `ge-${user.school}` ||
-      s.id === user.major_id ||
-      s.id === user.major2_id ||
-      s.id === user.minor_id ||
-      s.id === user.track_id,
-  );
+  const sets = await setsForUser(user);
   const pool = (await sectionsForTerm(termId, true)).filter(
     (s) => s.credits_5c > 0 && s.meetings.length > 0 && !s.potential_error,
   );

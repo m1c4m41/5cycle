@@ -166,6 +166,32 @@ export const PREHEALTH_SETS: TrackSet[] = [
     ],
   },
   {
+    // Hidden variant: Pomona students who pick Pre-Med get this automatically (see POMONA_TRACK_VARIANTS).
+    // Pomona's biochemistry course comes with a lab, so it stands in for the second semester of organic chemistry.
+    id: "track-premed-po",
+    name: "Pre-Med (MD/DO)",
+    notes:
+      `${ADVISOR} Entrance exam: MCAT. Clinical experience: at least 100 hours of physician shadowing and 50 hours of clinical experience, with 200 hours in total as the goal. ` +
+      "Pomona difference: only one semester of organic chemistry is needed, because Pomona's biochemistry course includes a lab and covers the rest. Everything else matches the regular Pre-Med checklist.",
+    groups: [
+      GEN_BIO,
+      GEN_CHEM,
+      { ...ORGO, name: "Organic Chemistry — 1 semester (Pomona)", minCourses: 1 },
+      PHYSICS,
+      { ...BIOCHEM, name: "Biochemistry with lab — 1 semester" },
+      ENGLISH,
+      CALCULUS,
+      STATS,
+      optional(INTRO_PSYCH, "Recommended: Introductory Psychology", "Psychology and sociology content is tested on the MCAT."),
+      optional(SOCIOLOGY, "Recommended: Introductory Sociology", "Psychology and sociology content is tested on the MCAT."),
+      optional(
+        { name: "", minCourses: 1, matchers: [and(or(dept("BIOL"), dept("NEUR")), title("Cell Bio", "Genetics", "Physiology", "Molecular"))] },
+        "Recommended: Cell Biology, Genetics or Physiology",
+        "Not strictly required, but they help for the MCAT.",
+      ),
+    ],
+  },
+  {
     id: "track-predental",
     name: "Pre-Dental (DDS/DMD)",
     notes:
@@ -236,4 +262,8 @@ export const PREHEALTH_SETS: TrackSet[] = [
   },
 ];
 
-export const TRACK_IDS = PREHEALTH_SETS.map((s) => s.id);
+/** Per-school stand-ins for a track: [school, track id] -> variant set id. Variants are never listed or picked directly. */
+export const SCHOOL_TRACK_VARIANTS: Record<string, string> = { "PO:track-premed": "track-premed-po" };
+const VARIANT_IDS = new Set(Object.values(SCHOOL_TRACK_VARIANTS));
+export const isTrackVariant = (id: string) => VARIANT_IDS.has(id);
+export const TRACK_IDS = PREHEALTH_SETS.map((s) => s.id).filter((id) => !VARIANT_IDS.has(id));
