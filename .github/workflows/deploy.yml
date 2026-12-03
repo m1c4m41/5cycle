@@ -1,0 +1,81 @@
+name: Deploy to Azure VM
+
+# Every push to main: typecheck, build, copy to the VM, install, switch over, health-check.
+# A failed health check puts the previous version back.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+      - name: Set up SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload release
+        env:
+          VM: ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}
+        run: |
+          REL="/opt/5cycle/releases/${GITHUB_SHA}"
+          SSH="ssh -i $HOME/.ssh/id_deploy"
+          $SSH "$VM" "mkdir -p $REL"
+          rsync -az --delete -e "$SSH" \
+            --exclude node_modules --exclude .git --exclude .github --exclude '.env*' \
+            --exclude 'data/db*' --exclude 'data/cache' --exclude 'data/autosync*' --exclude shots \
+            ./ "$VM:$REL/"
+
+      - name: Install, switch, health-check
+        env:
+          VM: ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}
+        run: |
+          ssh -i "$HOME/.ssh/id_deploy" "$VM" bash -s -- "$GITHUB_SHA" <<'REMOTE'
+          set -euo pipefail
+          SHA="$1"
+          REL="/opt/5cycle/releases/$SHA"
+          cd "$REL"
+          npm ci --no-audit --no-fund
+          PREV="$(readlink -f /opt/5cycle/current || true)"
+          ln -sfn "$REL" /opt/5cycle/current
+          sudo systemctl restart 5cycle
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:3000/; then
+              echo "healthy: $SHA"
+              # keep the three newest releases
+              ls -1dt /opt/5cycle/releases/*/ | tail -n +4 | xargs -r rm -rf
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "health check failed — rolling back" >&2
+          if [ -n "$PREV" ] && [ -d "$PREV" ]; then
+            ln -sfn "$PREV" /opt/5cycle/current
+            sudo systemctl restart 5cycle
+          fi
+          sudo journalctl -u 5cycle -n 40 --no-pager >&2 || true
+          exit 1
+          REMOTE

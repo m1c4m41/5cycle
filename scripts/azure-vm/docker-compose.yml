@@ -1,5 +1,6 @@
 # Runs on the Azure VM: the open-source libSQL server (same engine as Turso)
-# behind Caddy, which gets a free HTTPS certificate automatically.
+# plus Caddy, which gets a free HTTPS certificate automatically and serves the
+# 5Cycle app (a systemd service on the host, port 3000).
 services:
   sqld:
     image: ghcr.io/tursodatabase/libsql-server:latest
@@ -8,6 +9,8 @@ services:
       SQLD_NODE: primary
       SQLD_HTTP_LISTEN_ADDR: 0.0.0.0:8080
       SQLD_AUTH_JWT_KEY_FILE: /auth/jwt.pub
+    # Localhost only: the app runs on this machine and talks to the database here.
+    ports: ["127.0.0.1:8080:8080"]
     volumes:
       - ./data:/var/lib/sqld
       - ./jwt.pub:/auth/jwt.pub:ro
@@ -15,6 +18,7 @@ services:
     image: caddy:2
     restart: unless-stopped
     ports: ["80:80", "443:443"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

@@ -1,4 +1,6 @@
-# DNS name of the Azure VM (set in the portal)
+# Public site: HTTPS (automatic certificate) in front of the 5Cycle app on this machine.
+# Add more names to this line (e.g. a custom domain pointed at the VM) as needed.
 fivecycle-db.northcentralus.cloudapp.azure.com {
-  reverse_proxy sqld:8080
+  encode zstd gzip
+  reverse_proxy host.docker.internal:3000
 }
