@@ -31,15 +31,22 @@ export function HeroBackdrop({ src }: { src: string }) {
 
   return (
     <div ref={ref} aria-hidden className="pointer-events-none fixed inset-0 -z-10 will-change-[opacity,transform]">
-      <img src={src} alt="" className="h-full w-full object-cover" />
-      {/* Softens the photo into the page color at the bottom and keeps the glass text readable. */}
+      {/* The photo fades to transparent at the bottom (a mask, not a color), so whatever the page
+          background is — flat in light mode, a glowing gradient in dark mode — shows through with no seam. */}
       <div
         className="absolute inset-0"
         style={{
-          background:
-            "linear-gradient(to bottom, rgb(0 0 0 / 0.10) 0%, rgb(0 0 0 / 0.0) 35%, var(--app-bg) 100%)",
+          WebkitMaskImage: "linear-gradient(to bottom, #000 0%, #000 40%, transparent 100%)",
+          maskImage: "linear-gradient(to bottom, #000 0%, #000 40%, transparent 100%)",
         }}
-      />
+      >
+        <img src={src} alt="" className="h-full w-full object-cover" />
+        {/* A touch of shade at the top keeps the glass text readable. */}
+        <div
+          className="absolute inset-0"
+          style={{ background: "linear-gradient(to bottom, rgb(0 0 0 / 0.10) 0%, rgb(0 0 0 / 0) 45%)" }}
+        />
+      </div>
     </div>
   );
 }
