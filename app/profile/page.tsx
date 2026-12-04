@@ -108,6 +108,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       )}
       <header>
         <h1 className="text-2xl font-bold tracking-tight">{user.name}</h1>
+        {user.role !== "advisor" && (
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-600">
           <span>{schoolName(user.school)}</span>
           <span className="chip border-ink-300 bg-ink-100 text-ink-600">
@@ -119,6 +120,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             </span>
           ) : null}
         </p>
+        )}
+        {user.role !== "advisor" && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {majorName ? (
             <span className="chip border-brand-300 bg-white text-brand-700">
@@ -145,6 +148,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <span className="chip border-emerald-300 bg-emerald-50 text-emerald-800">{trackName}</span>
           )}
         </div>
+        )}
       </header>
 
       {err && (
@@ -244,6 +248,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             />
           </div>
 
+          {user.role === "advisor" && <input type="hidden" name="school" value={user.school} />}
+          {user.role !== "advisor" && (
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="school">
@@ -281,7 +287,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               />
             </div>
           </div>
+          )}
 
+          {user.role !== "advisor" && (
+          <>
           <div>
             <label className="label" htmlFor="majorId">
               Major
@@ -332,25 +341,32 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
           <div>
             <label className="label" htmlFor="advisor">
-              Advisor
+              Advisor&rsquo;s email
             </label>
             <p className="mb-1 text-xs text-ink-500">Enter your advisor&rsquo;s email and we send them a request to see your four-year schedule.</p>
             <input
               id="advisor"
               name="advisor"
-              defaultValue={v("advisor", user.advisor ?? "")}
+              type="email"
+              defaultValue={v("advisor", /@/.test(user.advisor ?? "") ? (user.advisor ?? "") : "")}
               className="input"
-              placeholder="Dr. Medero, or their email to send a request"
+              placeholder="advisor@school.edu"
+              autoComplete="off"
             />
           </div>
+
+          </>
+          )}
 
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" className="btn-primary">
               Save academics
             </button>
-            <Link href="/requirements" className="link text-sm">
-              See what this leaves to fill
-            </Link>
+            {user.role !== "advisor" && (
+              <Link href="/requirements" className="link text-sm">
+                See what this leaves to fill
+              </Link>
+            )}
           </div>
         </form>
       </section>
@@ -380,66 +396,6 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </ul>
         </section>
       )}
-
-      {/* --------------------------- sample plan tools ------------------------- */}
-      <section className="card card-pad flex flex-col gap-4">
-        <div>
-          <h2 className="text-sm font-bold text-ink-900">Fill my plan with sample courses</h2>
-          <p className="mt-1 text-sm text-ink-600">
-            The requirement engine picks open, non-conflicting sections that advance your GE, major
-            and minor slots, so the checklist visibly moves. Added courses are tagged as sample and
-            can be removed again.
-          </p>
-        </div>
-
-        <form action={seedSamplePlanForm} method="post" className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="term">
-                Term to fill
-              </label>
-              <select id="term" name="term" defaultValue={v("term", term)} className="input">
-                {terms.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label || termLabel(t.id)} ({t.id})
-                    {t.id === term ? " — current" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="courses">
-                Courses (1–8)
-              </label>
-              <input
-                id="courses"
-                name="courses"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={8}
-                step={1}
-                defaultValue={v("courses", "5")}
-                className="input"
-              />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="submit" className="btn-secondary">
-              Add suggested courses
-            </button>
-            <span className="text-xs text-ink-500">
-              Current term: <code className="kbd">{term || "none synced"}</code>
-            </span>
-          </div>
-        </form>
-
-        <form action={clearSamplePlanForm} method="post">
-          <button type="submit" className="btn-ghost">
-            Remove sample courses from my plan
-          </button>
-        </form>
-      </section>
 
       {/* ------------------------------- email -------------------------------- */}
       {!isGuestUser(user) && (

@@ -277,6 +277,8 @@ export async function updateProfileAction(
 
   const school = formStr(fd, "school").toUpperCase();
   if (!SCHOOL_BY_CODE[school]) return { ok: false, error: "Unknown campus." };
+  const advisorEmail = formStr(fd, "advisor");
+  if (advisorEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(advisorEmail)) return { ok: false, error: "Enter your advisor's email address." };
 
   const majorId = formStr(fd, "majorId") || null;
   const major2Id = formStr(fd, "major2Id") || null;
