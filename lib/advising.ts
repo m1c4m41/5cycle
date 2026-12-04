@@ -389,3 +389,22 @@ export async function liveHostsFor(studentId: string) {
     [studentId, now, now],
   );
 }
+
+export type PickerCategory = { key: string; label: string; groups: { label: string; people: Person[] }[] };
+/** Students for a picker, split into Mentors / Mentees (by mentor) / Students. Categories that are empty are left out, so an advisor with no mentors just gets one list. */
+export async function pickerCategories(u: UserRow): Promise<PickerCategory[]> {
+  if (u.role !== "advisor") {
+    const p = await menteesOf(u.id);
+    return p.length ? [{ key: "mentees", label: "Mentees", groups: [{ label: "", people: p }] }] : [];
+  }
+  const [mentors, all] = await Promise.all([mentorsOf(u.id), allStudentsOf(u.id)]);
+  const mentorIds = new Set(mentors.map((m) => m.id));
+  const menteeIds = new Set(mentors.flatMap((m) => m.mentees.map((x) => x.id)));
+  const cats: PickerCategory[] = [];
+  if (mentors.length) cats.push({ key: "mentors", label: "Mentors", groups: [{ label: "", people: mentors.map(({ mentees: _m, ...p }) => (void _m, p)) }] });
+  const menteeGroups = mentors.filter((m) => m.mentees.length).map((m) => ({ label: `${m.name}’s mentees`, people: m.mentees }));
+  if (menteeGroups.length) cats.push({ key: "mentees", label: "Mentees", groups: menteeGroups });
+  const direct = all.filter((p) => !mentorIds.has(p.id) && !menteeIds.has(p.id));
+  if (direct.length) cats.push({ key: "students", label: mentors.length ? "Other students" : "Students", groups: [{ label: "", people: direct }] });
+  return cats;
+}
