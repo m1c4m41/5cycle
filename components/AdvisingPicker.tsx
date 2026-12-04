@@ -4,7 +4,7 @@ import { liveStudents, menteesOf, pickerGroups } from "@/lib/advising";
 import { suggestTargets } from "@/lib/advising-mode";
 
 /** Planner header for advisors and mentors in advising mode: open a student's plan, and choose who suggestions go to. */
-export async function AdvisingPicker({ me, currentId, term }: { me: UserRow; currentId: string; term: string }) {
+export async function AdvisingPicker({ me, currentId, term, showTargets = true }: { me: UserRow; currentId: string; term: string; showTargets?: boolean }) {
   const [live, targets, groups] = await Promise.all([
     liveStudents(me.id),
     suggestTargets(me),
@@ -20,7 +20,7 @@ export async function AdvisingPicker({ me, currentId, term }: { me: UserRow; cur
         <div className="min-w-[14rem]">
           <label className="label" htmlFor="student">Open a student&rsquo;s plan</label>
           <select id="student" name="student" defaultValue={currentId} className="input">
-            <option value="">{me.role === "advisor" ? "Term grid (browse)" : "My own plan"}</option>
+            <option value="">Choose a student</option>
             {groups.map((g) => (
               <optgroup key={g.label} label={g.label}>
                 {g.people.map((p) => (
@@ -34,6 +34,7 @@ export async function AdvisingPicker({ me, currentId, term }: { me: UserRow; cur
         <span className="text-xs text-ink-500">Plans open only during a session the student accepted.</span>
       </form>
 
+      {showTargets && (
       <form action={setTargetsAction} className="space-y-2 border-t border-ink-100 pt-3">
         <input type="hidden" name="next" value={here} />
         <p className="text-sm font-semibold text-ink-800">Suggest to</p>
@@ -64,7 +65,8 @@ export async function AdvisingPicker({ me, currentId, term }: { me: UserRow; cur
           </div>
         )}
       </form>
-      {picked.size > 0 && (
+      )}
+      {showTargets && picked.size > 0 && (
         <form action={setTargetsAction}>
           <input type="hidden" name="next" value={here} />
           <input type="hidden" name="clear" value="1" />

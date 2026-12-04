@@ -49,6 +49,7 @@ import {
   pairUseFrom,
   manualPseudoSection,
   progressForUser,
+  setNames,
   setsForUser,
 } from "@/lib/requirements";
 import type { ManualCourse, RequirementSet, Section, SetProgress } from "@/lib/types";
@@ -57,8 +58,10 @@ import { refreshInBackground } from "@/lib/refresh";
 import { defaultTerm, preferredTerm } from "@/lib/term-pref";
 import { canReach, guidesOf, liveSession, liveStudents, userRowById } from "@/lib/advising";
 import { inAdvisingMode } from "@/lib/advising-mode";
-import { suggestAction } from "@/actions/advising";
+import { endSessionAction, suggestAction } from "@/actions/advising";
 import { Countdown } from "@/components/Countdown";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { LiveSuggestions } from "@/components/LiveSuggestions";
 import { AdvisingPicker } from "@/components/AdvisingPicker";
 import { GuideCards } from "@/components/GuideCards";
 import { TermRemember } from "@/components/TermRemember";
@@ -130,7 +133,8 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     viewing = { session: sess };
   }
   const user = viewed ?? me;
-  const advisorOwn = me?.role === "advisor" && !viewing;
+  const hostMode = !!me && (await inAdvisingMode(me));
+  const advisorOwn = hostMode && !viewing;
   const picker = me && !viewing && (await inAdvisingMode(me)) ? await liveStudents(me.id) : [];
 
   // facets() (no term) and currentTermId() are independent — parallel.
@@ -269,6 +273,27 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     err: one(sp.err),
   };
 
+  // An advisor with no student chosen sees only the student picker. Browsing term grids happens in the catalog.
+  if (advisorOwn && me) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
+        <header>
+          <h1 className="text-2xl font-bold tracking-tight">Planner</h1>
+          <p className="mt-1 text-sm text-ink-600">
+            Open a student&rsquo;s plan to see their whole planner. It opens only during a session they accepted. To browse a term&rsquo;s grid, use the{" "}
+            <Link href="/catalog" className="link">catalog</Link>.
+          </p>
+        </header>
+        {(notices.err || notices.ok) && (
+          <p className={`rounded-lg border px-3 py-2 text-sm ${notices.err ? "border-red-300 bg-red-50 text-red-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}>{notices.err || notices.ok}</p>
+        )}
+        <AdvisingPicker me={me} currentId="" term={term} showTargets={false} />
+      </div>
+    );
+  }
+
+  const programNames = viewing && user ? await setNames([user.major_id, user.major2_id, user.minor_id, user.track_id]) : new Map<string, string>();
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
       <TermRemember term={term} explicit={!!one(sp.term)} />
@@ -277,12 +302,27 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           <h1 className="text-2xl font-bold tracking-tight">
             {viewing ? `${user?.name} · ${termLabel(term)}` : advisorOwn ? `Term grid · ${termLabel(term)}` : `My plan · ${termLabel(term)}`}
           </h1>
+          {viewing && user && (
+            <p className="mt-1 text-sm text-ink-700">
+              {[["Major", user.major_id], ["Second major", user.major2_id], ["Minor", user.minor_id], ["Pre-health track", user.track_id]]
+                .filter(([, id]) => id)
+                .map(([label, id]) => (
+                  <span key={label} className="mr-3 inline-block"><span className="text-ink-500">{label}:</span> <strong>{programNames.get(id as string) ?? id}</strong></span>
+                ))}
+              {!user.major_id && !user.major2_id && !user.minor_id && !user.track_id && <span className="text-ink-500">No major, minor or track set yet.</span>}
+            </p>
+          )}
           {viewing && viewing.session && (
             <p className="mt-1 text-sm">
               <span className="chip border-emerald-300 bg-emerald-50 text-emerald-800">
                 viewing during a session · <Countdown startsAt={Number(viewing.session.starts_at)} endsAt={Number(viewing.session.ends_at)} />
               </span>{" "}
-              <span className="text-ink-500">View only. Use Suggest and they approve each change.</span>
+              <span className="text-ink-500">View only. Use Suggest and they approve each change.</span>{" "}
+              <form action={endSessionAction} className="inline">
+                <input type="hidden" name="id" value={viewing.session.id} />
+                <input type="hidden" name="next" value="/planner" />
+                <button className="btn btn-secondary px-2 py-0.5 text-xs">End session now</button>
+              </form>
             </p>
           )}
           {user ? (
@@ -334,7 +374,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         </div>
       )}
 
-      {me && (viewing || picker.length > 0 || me.role === "advisor") && (me.role === "advisor" || (await inAdvisingMode(me))) && (
+      {viewing && <AutoRefresh seconds={5} />}
+      {me && !hostMode && !viewing && !isGuestUser(me) && <LiveSuggestions userId={me.id} next={selfHref} />}
+      {me && hostMode && (
         <AdvisingPicker me={me} currentId={viewing ? user!.id : ""} term={term} />
       )}
 
@@ -471,8 +513,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         />
       )}
 
-      {user && !viewing && (
+      {user && (
         <div className="grid gap-6 lg:grid-cols-12">
+        {!viewing && (
         <form id="manual-add" action={addManualCourseAction} className="card card-pad space-y-3 self-start scroll-mt-20 lg:col-span-7">
           {manualTerm && <ScrollOnMount id="manual-add" />}
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -572,12 +615,15 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             </div>
           </div>
         </form>
-          <section id="whatif" className="card card-pad space-y-3 scroll-mt-20 self-start lg:col-span-5">
+        )}
+          <section id="whatif" className={`card card-pad space-y-3 scroll-mt-20 self-start ${viewing ? "lg:col-span-12" : "lg:col-span-5"}`}>
             <div className="flex items-baseline justify-between">
               <h2 className="text-lg font-bold">What if</h2>
-              <Link href={`/requirements?term=${term}`} className="link text-sm">
-                Full checklist
-              </Link>
+              {!viewing && (
+                <Link href={`/requirements?term=${term}`} className="link text-sm">
+                  Full checklist
+                </Link>
+              )}
             </div>
             {!user ? (
               <p className="text-sm text-ink-600">

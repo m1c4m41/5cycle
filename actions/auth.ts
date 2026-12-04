@@ -44,7 +44,7 @@ import {
   IDLE,
   revalidateSchedule,
   safeNext,
-  userOrRedirect,
+  studentOrRedirect,
   type ActionState,
 } from "@/lib/server";
 
@@ -198,7 +198,7 @@ export async function upgradeGuestAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   if (!isGuestUser(user)) return { ok: false, error: "This is already a full account." };
   const res = await upgradeGuest(user.id, {
     name: formStr(fd, "name"),
@@ -273,7 +273,7 @@ export async function updateProfileAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
 
   const school = formStr(fd, "school").toUpperCase();
   if (!SCHOOL_BY_CODE[school]) return { ok: false, error: "Unknown campus." };
@@ -330,7 +330,7 @@ export async function changePasswordAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const current = formStr(fd, "current");
   const next = formStr(fd, "next");
   if (next.length < 8) return { ok: false, error: "New password must be 8+ characters." };
@@ -359,7 +359,7 @@ export async function seedSamplePlanAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const term = formStr(fd, "term") || (await currentTermId());
   const max = Math.min(Math.max(formNum(fd, "courses") ?? 5, 1), 8);
 
@@ -382,7 +382,7 @@ export async function seedSamplePlanAction(
 
 export async function clearSamplePlanAction(): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const res = await run("DELETE FROM enrollments WHERE user_id = ? AND note = 'sample'", [user.id]);
   revalidateAll();
   return {
@@ -398,7 +398,7 @@ export async function wipeAccountAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   if (formStr(fd, "confirm").toUpperCase() !== "DELETE")
     return { ok: false, error: "Type DELETE to confirm." };
 
@@ -458,7 +458,7 @@ export async function requestEmailChangeAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   if (isGuestUser(user)) return { ok: false, error: "Create an account first." };
   const email = formStr(fd, "email").toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid email address." };
@@ -480,7 +480,7 @@ export async function verifyEmailChangeAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const code = formStr(fd, "code").replace(/\D/g, "");
   const pend = await get<{ new_email: string; code_hash: string; attempts: number; expires_at: string }>(
     "SELECT new_email, code_hash, attempts, expires_at FROM email_changes WHERE user_id = ?",
@@ -513,21 +513,21 @@ export async function verifyEmailChangeAction(
 
 export async function cancelEmailChangeAction(): Promise<void> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   await run("DELETE FROM email_changes WHERE user_id = ?", [user.id]);
 }
 
 /** Resend the code for the signup verification page (to the account's own email). */
 export async function resendVerificationAction(): Promise<{ ok: boolean; error?: string }> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   return issueEmailCode(user.id, user.email.toLowerCase());
 }
 
 /** Profile: turn "email me when a seat opens" on or off. */
 export async function setNotifyEmailAction(fd: FormData): Promise<void> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   await run("UPDATE users SET notify_email = ? WHERE id = ?", [fd.get("notifyEmail") ? 1 : 0, user.id]);
   revalidatePath("/profile");
 }

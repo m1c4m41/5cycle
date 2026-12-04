@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EnrollButton } from "@/components/EnrollButton";
+import { inAdvisingMode } from "@/lib/advising-mode";
 import { ReviewForm } from "@/components/ReviewForm";
 import { RmpScore } from "@/components/RmpScore";
 import { SchoolBadge, SeatsMeter } from "@/components/SectionCard";
@@ -65,6 +66,7 @@ export default async function SectionPage({
   refreshInBackground(s.term_id);
 
   const user = await currentUser();
+  const hosting = await inAdvisingMode(user);
   const planned = user ? await enrolledSections(user.id, s.term_id) : [];
   const inPlan = planned.some((p) => p.id === s.id);
 
@@ -156,12 +158,16 @@ export default async function SectionPage({
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-2">
-            <EnrollButton
-              sectionId={s.id}
-              inPlan={inPlan}
-              label={user ? "Add to plan" : "Sign in to plan"}
-              next={`/section/${encodeURIComponent(s.id)}`}
-            />
+            {hosting ? (
+              <span className="text-xs text-ink-500">Browse only in advising mode</span>
+            ) : (
+              <EnrollButton
+                sectionId={s.id}
+                inPlan={inPlan}
+                label={user ? "Add to plan" : "Sign in to plan"}
+                next={`/section/${encodeURIComponent(s.id)}`}
+              />
+            )}
             <div className="text-right text-xs text-ink-500">
               {STATUS_LABELS[s.status] ?? s.status}
             </div>

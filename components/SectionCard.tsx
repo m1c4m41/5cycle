@@ -272,7 +272,7 @@ export function SectionCard({
 
 import { EnrollButton } from "./EnrollButton";
 import { suggestAction } from "@/actions/advising";
-import { suggestTargets } from "@/lib/advising-mode";
+import { inAdvisingMode, suggestTargets } from "@/lib/advising-mode";
 import { currentUser } from "@/lib/session";
 
 async function EnrollSlot({
@@ -290,7 +290,9 @@ async function EnrollSlot({
   previewHref?: string;
   next?: string;
 }) {
-  const targets = await suggestTargets(await currentUser());
+  const me = await currentUser();
+  const targets = await suggestTargets(me);
+  const hosting = await inAdvisingMode(me);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       {targets.length > 0 ? (
@@ -302,6 +304,8 @@ async function EnrollSlot({
             Suggest to {targets.length === 1 ? targets[0].name : `${targets.length} students`}
           </button>
         </form>
+      ) : hosting ? (
+        <span className="text-xs text-ink-500">Browse only in advising mode. Pick students in the Planner to suggest classes.</span>
       ) : (
         <EnrollButton sectionId={s.id} inPlan={planned} next={next} fromFill={fromFill} />
       )}

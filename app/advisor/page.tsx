@@ -156,7 +156,7 @@ export default async function AdvisorPage({ searchParams }: { searchParams: Prom
         <section className="space-y-4">
           <div className="card card-pad">
             <h2 className="text-lg font-bold">Send a session link</h2>
-            <SessionForm people={students} next="/advisor?tab=sessions" />
+            <SessionForm people={students} next="/advisor?tab=sessions" mentorIds={mentors.map((m) => m.id)} />
           </div>
           <div className="card card-pad">
             <h2 className="text-lg font-bold">Upcoming &amp; live sessions</h2>

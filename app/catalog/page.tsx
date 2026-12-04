@@ -26,6 +26,9 @@ import { PreviewCard } from "@/components/PreviewCard";
 import { CatalogGridProvider } from "@/components/CatalogGridProvider";
 import { toGridSection } from "@/lib/grid-blocks";
 import { TermSelect } from "@/components/TermSelect";
+import { StudentGridPicker } from "@/components/StudentGridPicker";
+import { canReach, liveSession, userRowById } from "@/lib/advising";
+import { inAdvisingMode } from "@/lib/advising-mode";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +37,16 @@ const PAGE_SIZE = 24; // first batch; more load as you scroll
 export default async function CatalogPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const user = await currentUser();
+
+  // Advisors / mentors in advising mode may open a student's grid, but only inside a live session.
+  const wantStudent = one(sp.student);
+  const hostMode = !!user && (await inAdvisingMode(user));
+  const viewed =
+    hostMode && user && wantStudent && wantStudent !== user.id && (await canReach(user.id, wantStudent)) && (await liveSession(user.id, wantStudent))
+      ? await userRowById(wantStudent)
+      : undefined;
+  const gridWho = viewed ? `${viewed.name}’s` : hostMode ? "the" : "your";
+  const gridDenied = hostMode && !!wantStudent && !viewed;
 
   const term = one(sp.term) || (await preferredTerm()) || (await defaultTerm());
   refreshInBackground(term); // seats / perms / times: re-check the live feed after responding
@@ -81,7 +94,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
       limit: PAGE_SIZE,
       offset: 0,
     }),
-    user ? enrolledSections(user.id, term) : Promise.resolve([] as Section[]),
+    user ? (hostMode && !viewed ? Promise.resolve([] as Section[]) : enrolledSections((viewed ?? user).id, term)) : Promise.resolve([] as Section[]),
     user ? setsForUser(user) : Promise.resolve([] as RequirementSet[]),
     fill && user
       ? cookies().then((jar) =>
@@ -99,7 +112,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
 
   /** Does this section clash with the student's saved classes for the term? */
   const fitFor = (sId: string): FitInfo | undefined => {
-    if (!user) return undefined;
+    if (!user || (hostMode && !viewed)) return undefined;
     if (plannedIds.has(sId)) return { state: "planned" };
     if (planned.length === 0) return { state: "empty" };
     const s = sectionById.get(sId)!;
@@ -120,7 +133,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const previewSection = user && previewId ? await getSection(previewId) : undefined;
   let previewCtx: { base: Awaited<ReturnType<typeof enrolledSections>>; clashes: ReturnType<typeof findConflicts> } | undefined;
   if (user && previewSection) {
-    const base = (await enrolledSections(user.id, previewSection.term_id)).filter(
+    const base = (hostMode && !viewed ? [] : await enrolledSections((viewed ?? user).id, previewSection.term_id)).filter(
       (s) => s.id !== previewSection.id,
     );
     previewCtx = {
@@ -349,7 +362,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-lg font-bold tracking-tight">
                   Where <span className="font-mono text-base">{previewSection.code_string}</span>{" "}
-                  lands on your {termLabel(previewSection.term_id)} grid
+                  lands on {gridWho} {termLabel(previewSection.term_id)} grid
                 </h2>
                 <Link href={hrefFor(sp, { preview: undefined })} className="link text-sm">
                   Close preview ✕
@@ -379,7 +392,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
               <section className="card card-pad space-y-1" aria-label="Classes for your empty time slots">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="text-lg font-bold tracking-tight">
-                    Classes that fit your {termLabel(term)} grid
+                    Classes that fit {gridWho} {termLabel(term)} grid
                   </h2>
                   <Link href={`/catalog?term=${encodeURIComponent(term)}`} className="link text-sm">
                     Show all classes ✕
@@ -388,7 +401,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                 <p className="text-sm leading-relaxed text-ink-600">
                   {gap.plannedCount > 0
                     ? `Each class below meets only in empty slots next to your ${gap.plannedCount} saved class${gap.plannedCount === 1 ? "" : "es"}`
-                    : "Your grid is empty, so every time works"}
+                    : `${gridWho === "your" ? "Your" : gridWho === "the" ? "The" : gridWho} grid is empty, so every time works`}
                   . Classes that fill a requirement on your checklist come first —{" "}
                   <strong>major and minor</strong> requirements, then <strong>general education</strong> —
                   followed by everything else that fits, even requirements you&apos;ve already finished. Senior
@@ -470,7 +483,11 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
             className="min-w-0 lg:sticky lg:top-4 lg:col-span-5 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:overscroll-contain"
             aria-label="Your weekly grid"
           >
+            {hostMode && <div className="mb-3"><StudentGridPicker me={user} sp={sp} currentId={viewed?.id ?? ""} denied={gridDenied} /></div>}
             <LiveGrid
+              title={viewed ? `${viewed.name}’s ${termLabel(term)} grid` : hostMode ? "The grid" : undefined}
+              plannerHref={viewed ? `/planner?term=${term}&student=${viewed.id}` : hostMode ? "/planner" : undefined}
+              emptyText={hostMode && !viewed ? "Open a student’s grid above, or click a class in the list to see where it lands on the week." : viewed ? "Nothing on their grid this term." : undefined}
               term={term}
               termName={termLabel(term)}
               planned={planned.map(toGridSection)}

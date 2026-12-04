@@ -9,7 +9,7 @@ import { zoned } from "@/lib/calendar";
 import { newId } from "@/lib/db";
 import { MODE_COOKIE, TARGETS_COOKIE, inAdvisingMode, suggestTargets } from "@/lib/advising-mode";
 import { sendEmail, sendToUser } from "@/lib/notify";
-import { assertActionsEnabled, formStr, safeNext, userOrRedirect } from "@/lib/server";
+import { assertActionsEnabled, formStr, safeNext, studentOrRedirect, userOrRedirect } from "@/lib/server";
 
 const go = (path: string, key: "ok" | "err", msg: string): never => {
   const sep = path.includes("?") ? "&" : "?";
@@ -35,8 +35,8 @@ export async function inviteMenteeAction(fd: FormData): Promise<void> {
   if (!(await isMentor(me.id))) go("/", "err", "Only mentors can invite mentees.");
   const email = formStr(fd, "email");
   const r = await createInvite(me, "mentee", email);
-  if (!r.ok) go("/mentor", "err", r.error);
-  go("/mentor", "ok", `Invite sent to ${email.toLowerCase()}. The link expires in 24 hours.`);
+  if (!r.ok) go("/mentor?tab=invite", "err", r.error);
+  go("/mentor?tab=invite", "ok", `Invite sent to ${email.toLowerCase()}. The link expires in 24 hours.`);
 }
 
 export async function acceptInviteAction(fd: FormData): Promise<void> {
@@ -98,6 +98,10 @@ export async function enterModeAction(): Promise<void> {
   redirect("/mentor");
 }
 export async function exitModeAction(): Promise<void> {
+  const me = await userOrRedirect();
+  // Leaving advising mode ends any session still running.
+  const now = Date.now();
+  await run("UPDATE advising_sessions SET status = 'ended', ends_at = ? WHERE host_id = ? AND status = 'accepted' AND starts_at <= ? AND ends_at >= ?", [now, me.id, now, now]);
   const jar = await cookies();
   jar.delete(MODE_COOKIE);
   jar.delete(TARGETS_COOKIE);
@@ -159,11 +163,12 @@ export async function suggestAction(fd: FormData): Promise<void> {
 export async function answerSuggestionAction(fd: FormData): Promise<void> {
   assertActionsEnabled();
   const id = formStr(fd, "id");
-  const me = await userOrRedirect(`/login?next=${encodeURIComponent(`/advising/suggestion?id=${id}`)}`);
+  const me = await studentOrRedirect(`/login?next=${encodeURIComponent(`/advising/suggestion?id=${id}`)}`);
   const r = await respondSuggestion(me, id, formStr(fd, "answer") === "yes", formStr(fd, "force") === "1");
   const path = `/advising/suggestion?id=${encodeURIComponent(id)}`;
-  if (!r.ok) go(r.conflict ? `${path}&conflict=1` : path, "err", r.error ?? "Could not apply.");
-  go(path, "ok", formStr(fd, "answer") === "yes" ? "Applied to your plan." : "Declined.");
+  const back = formStr(fd, "next") ? safeNext(formStr(fd, "next"), path) : "";
+  if (!r.ok) go(r.conflict ? `${path}&conflict=1` : back || path, "err", r.error ?? "Could not apply.");
+  go(back || path, "ok", formStr(fd, "answer") === "yes" ? "Applied to your plan." : "Ignored.");
 }
 
 /* ------------------------------- calendar ------------------------------- */

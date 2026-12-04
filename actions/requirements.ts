@@ -28,7 +28,7 @@ import {
   formNum,
   formStr,
   revalidateSchedule,
-  userOrRedirect,
+  studentOrRedirect,
 } from "@/lib/server";
 
 /** Append ?ok= / ?err= to `next`, keeping any existing query intact. */
@@ -57,7 +57,7 @@ const KIND_LABEL: Record<ManualCourseKind, string> = {
  */
 export async function saveCourseCounting(fd: FormData): Promise<void> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const next = formStr(fd, "next") || "/requirements";
   // Where a refused save lands (the planner keeps its picker open there).
   const errNext = formStr(fd, "errNext") || next;
@@ -125,7 +125,7 @@ export async function saveCourseCounting(fd: FormData): Promise<void> {
  */
 export async function addManualCourseAction(fd: FormData): Promise<void> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const next = formStr(fd, "next") || "/requirements";
 
   const title = formStr(fd, "title");
@@ -179,7 +179,7 @@ export async function addManualCourseAction(fd: FormData): Promise<void> {
 /** Form fields: id (manual course), next. */
 export async function removeManualCourseAction(fd: FormData): Promise<void> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const next = formStr(fd, "next") || "/requirements";
   const id = formStr(fd, "id");
   const m = id ? await getManualCourse(id, user.id) : undefined;
@@ -197,7 +197,7 @@ export async function removeManualCourseAction(fd: FormData): Promise<void> {
  */
 export async function setAbroadAction(fd: FormData): Promise<void> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const next = formStr(fd, "next") || "/planner";
   const termId = formStr(fd, "termId");
   if (!termId) redirect(withNotice(next, "err", "Pick a term first."));
@@ -223,7 +223,7 @@ export async function setAbroadAction(fd: FormData): Promise<void> {
  */
 export async function setAbroadTermsAction(fd: FormData): Promise<void> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const next = formStr(fd, "next") || "/planner";
   const ok = (id: string) => /^(FA|SP|SU)\d{4}$/.test(id);
   const shown = fd.getAll("shown").map(String).filter(ok);

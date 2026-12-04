@@ -147,7 +147,7 @@ export function MailForm({ audiences, people, next }: { audiences: { value: stri
 
 export type SessionItem = { id: string; student_name: string; starts_at: number; ends_at: number; status: string };
 
-export function SessionForm({ people, next, defaults }: { people: Person[]; next: string; defaults?: { title: string; date: string; start: string; end: string; checked: string[] } }) {
+export function SessionForm({ people, next, defaults, mentorIds }: { people: Person[]; next: string; mentorIds?: string[]; defaults?: { title: string; date: string; start: string; end: string; checked: string[] } }) {
   const tomorrow = new Date(Date.now() + 86400_000).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
   return (
     <form action={sendSessionAction} className="space-y-3">
@@ -171,7 +171,7 @@ export function SessionForm({ people, next, defaults }: { people: Person[]; next
           <legend className="label">Send to</legend>
           <ul className="grid gap-1 sm:grid-cols-2">
             {people.map((p) => (
-              <li key={p.id}><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="to" value={p.id} defaultChecked={defaults?.checked.includes(p.id)} /> {p.name}</label></li>
+              <li key={p.id}><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="to" value={p.id} defaultChecked={defaults?.checked.includes(p.id)} /> {p.name}{mentorIds?.includes(p.id) && <span className="chip border-violet-300 bg-violet-50 text-violet-800">Mentor</span>}</label></li>
             ))}
           </ul>
         </fieldset>

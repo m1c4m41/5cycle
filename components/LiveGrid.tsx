@@ -14,12 +14,19 @@ export function LiveGrid({
   planned,
   items,
   credits,
+  title,
+  plannerHref,
+  emptyText,
 }: {
   term: string;
   termName: string;
   planned: GridSection[];
   items: PlanItem[];
   credits: string;
+  /** Replaces "Your {term} grid" (advisors see "The grid", or the chosen student's). */
+  title?: string;
+  plannerHref?: string;
+  emptyText?: string;
 }) {
   const { previews, clearPreviews, hidden } = useCatalogGrid();
 
@@ -46,8 +53,8 @@ export function LiveGrid({
   return (
     <div className="card card-pad space-y-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-base font-bold tracking-tight">Your {termName} grid</h2>
-        <Link href={`/planner?term=${term}`} className="link text-xs">
+        <h2 className="text-base font-bold tracking-tight">{title ?? `Your ${termName} grid`}</h2>
+        <Link href={plannerHref ?? `/planner?term=${term}`} className="link text-xs">
           Open planner →
         </Link>
       </div>
@@ -56,8 +63,7 @@ export function LiveGrid({
         <Timetable sections={sections} ghostIds={ghostIds} conflictIds={conflictIds} />
       ) : (
         <p className="text-sm leading-relaxed text-ink-500">
-          Nothing on the grid yet. Click a class in the list to see where it would land — it&rsquo;s only
-          added to your plan when you press Add.
+          {emptyText ?? "Nothing on the grid yet. Click a class in the list to see where it would land — it’s only added to your plan when you press Add."}
         </p>
       )}
 

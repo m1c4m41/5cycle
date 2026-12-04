@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { guidesOf } from "@/lib/advising";
+import { inAdvisingMode } from "@/lib/advising-mode";
 import { disconnectAction } from "@/actions/advising";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { redirect } from "next/navigation";
@@ -97,8 +98,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     : [{ id: term, label: term ? termLabel(term) : "no terms synced", is_current: 1, synced_at: null }];
   const progress = await progressForUser(user, planned);
 
+  const locked = user.role !== "advisor" && (await inAdvisingMode(user));
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-5">
+      {locked && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Advising mode is on, so your own profile and plan can&rsquo;t be changed. <Link href="/mentor" className="link">Exit advising mode</Link> first.
+        </p>
+      )}
       <header>
         <h1 className="text-2xl font-bold tracking-tight">{user.name}</h1>
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-600">

@@ -32,6 +32,16 @@ export async function userOrRedirect(to = "/login"): Promise<UserRow> {
   }
 }
 
+/** For actions that change the signed-in student's own plan or profile: a mentor in advising mode has to exit it first. */
+export async function studentOrRedirect(to = "/login"): Promise<UserRow> {
+  const u = await userOrRedirect(to);
+  if (u.role !== "advisor") {
+    const { inAdvisingMode } = await import("./advising-mode");
+    if (await inAdvisingMode(u)) redirect("/mentor?err=" + encodeURIComponent("Exit advising mode to change your own plan or profile."));
+  }
+  return u;
+}
+
 export function formStr(fd: FormData, key: string): string {
   const v = fd.get(key);
   return typeof v === "string" ? v.trim() : "";

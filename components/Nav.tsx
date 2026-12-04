@@ -8,6 +8,7 @@ import { GuestKeepAlive } from "@/components/GuestKeepAlive";
 import { logoutAction } from "@/actions/auth";
 import { schoolShort } from "@/lib/util";
 import { isMentor } from "@/lib/advising";
+import { inAdvisingMode } from "@/lib/advising-mode";
 
 const LINKS = [
   { href: "/catalog", label: "Catalog" },
@@ -21,9 +22,10 @@ export async function Nav() {
   const user = await currentUser();
   const [unread, latestId] = user ? await Promise.all([unreadCount(user.id), latestUnreadId(user.id)]) : [0, null];
   const mentor = !!user && user.role !== "advisor" && (await isMentor(user.id));
+  const hosting = !!user && (user.role === "advisor" || (mentor && (await inAdvisingMode(user))));
   const links =
-    user?.role === "advisor"
-      ? [{ href: "/catalog", label: "Catalog" }, { href: "/planner", label: "Planner" }, { href: "/advisor", label: "Advising" }, { href: "/feedback", label: "Feedback" }]
+    hosting
+      ? [{ href: "/catalog", label: "Catalog" }, { href: "/planner", label: "Planner" }, { href: user!.role === "advisor" ? "/advisor" : "/mentor", label: "Advising" }, { href: "/feedback", label: "Feedback" }]
       : mentor
         ? [...LINKS.filter((l) => l.href !== "/feedback"), { href: "/mentor", label: "Advising" }, { href: "/feedback", label: "Feedback" }]
         : LINKS;

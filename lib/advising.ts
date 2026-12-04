@@ -373,3 +373,19 @@ export async function pickerGroups(advisor: UserRow): Promise<{ label: string; p
 export async function userRowById(id: string): Promise<UserRow | undefined> {
   return get<UserRow>("SELECT id, email, name, school, grad_year, major_id, major2_id, minor_id, track_id, advisor, role, contact_email, booking_url FROM users WHERE id = ?", [id]);
 }
+
+/** Suggestions waiting on this student, newest first. */
+export async function pendingSuggestionsFor(studentId: string) {
+  return all<{ id: string; action: "add" | "remove"; label: string; from_name: string; created_at: string }>(
+    "SELECT g.id, g.action, g.label, g.created_at, u.name from_name FROM suggestions g JOIN users u ON u.id = g.from_id WHERE g.to_id = ? AND g.status = 'pending' ORDER BY g.created_at DESC LIMIT 20",
+    [studentId],
+  );
+}
+/** Advisors / mentors who can see this student's plan right now. */
+export async function liveHostsFor(studentId: string) {
+  const now = Date.now();
+  return all<{ id: string; name: string; role: string; starts_at: number; ends_at: number }>(
+    "SELECT s.id, u.name, u.role, s.starts_at, s.ends_at FROM advising_sessions s JOIN users u ON u.id = s.host_id WHERE s.student_id = ? AND s.status = 'accepted' AND s.starts_at <= ? AND s.ends_at >= ? ORDER BY s.ends_at",
+    [studentId, now, now],
+  );
+}

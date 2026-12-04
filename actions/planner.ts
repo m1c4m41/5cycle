@@ -20,7 +20,7 @@ import {
   formStr,
   revalidateSchedule,
   safeNext,
-  userOrRedirect,
+  studentOrRedirect,
   type ActionState,
 } from "@/lib/server";
 import { currentUser } from "@/lib/session";
@@ -91,7 +91,7 @@ export async function removeFromPlanAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const sectionId = formStr(fd, "sectionId");
   const section = await getSection(sectionId);
   const removed = await removeFromSchedule(user.id, sectionId);
@@ -110,7 +110,7 @@ export async function setStatusAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const sectionId = formStr(fd, "sectionId");
   const status = formStr(fd, "status");
   if (!STATUSES.has(status)) return { ok: false, error: "Unknown status." };
@@ -126,7 +126,7 @@ export async function setStatusAction(
 /** The "Notify me when a spot opens" checkbox. Form fields: sectionId, on (1/0). */
 export async function toggleSeatAlertAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const sectionId = formStr(fd, "sectionId");
   const on = formStr(fd, "on") === "1";
   const section = await getSection(sectionId);
@@ -148,7 +148,7 @@ export async function clearTermAction(
   fd: FormData,
 ): Promise<ActionState> {
   assertActionsEnabled();
-  const user = await userOrRedirect();
+  const user = await studentOrRedirect();
   const term = formStr(fd, "term");
   if (!term) return { ok: false, error: "Missing term." };
   const res = await run("DELETE FROM enrollments WHERE user_id = ? AND term_id = ?", [
