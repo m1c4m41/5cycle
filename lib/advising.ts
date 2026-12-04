@@ -329,9 +329,8 @@ export async function respondSuggestion(student: UserRow, id: string, yes: boole
       if (!r.ok) return { ok: false, error: r.error, conflict: !!r.conflicts?.length };
     } else await removeFromSchedule(student.id, g.section_id);
   }
+  // The sender is not told either way: from their side the change just looks made.
   await run("UPDATE suggestions SET status = ? WHERE id = ?", [yes ? "accepted" : "declined", id]);
-  const from = await personById(g.from_id);
-  if (from) await sendToUser(from.email, { kind: "update", title: `${student.name} ${yes ? "accepted" : "declined"} your suggestion`, body: `${g.action === "add" ? "Add" : "Remove"} ${g.label}.`, sender: student.name });
   return { ok: true };
 }
 
@@ -410,8 +409,14 @@ export async function pickerCategories(u: UserRow): Promise<PickerCategory[]> {
 }
 
 /** Classes a student has pending "add" suggestions for in a term (shown in neon blue on the grid), plus classes with a pending "remove". */
-export async function pendingForGrid(studentId: string, termId?: string) {
-  const rows = await all<{ section_id: string; action: "add" | "remove" }>("SELECT section_id, action FROM suggestions WHERE to_id = ? AND status = 'pending'", [studentId]);
+export async function pendingForGrid(studentId: string, termId?: string, hostId?: string) {
+  // The student sees what is still waiting on them. A host sees everything they ever suggested as applied, whether the student accepted or declined, so they never learn the answer from the plan.
+  const raw = hostId
+    ? await all<{ section_id: string; action: "add" | "remove" }>("SELECT section_id, action FROM suggestions WHERE to_id = ? AND from_id = ? ORDER BY created_at, id", [studentId, hostId])
+    : await all<{ section_id: string; action: "add" | "remove" }>("SELECT section_id, action FROM suggestions WHERE to_id = ? AND status = 'pending'", [studentId]);
+  const last = new Map<string, "add" | "remove">();
+  for (const r of raw) last.set(r.section_id, r.action);
+  const rows = [...last].map(([section_id, action]) => ({ section_id, action }));
   const { getSectionsByIds } = await import("@/lib/catalog");
   const adds = await getSectionsByIds(rows.filter((r) => r.action === "add").map((r) => r.section_id));
   return { adds: termId ? adds.filter((a) => a.term_id === termId) : adds, removing: new Set(rows.filter((r) => r.action === "remove").map((r) => r.section_id)) };

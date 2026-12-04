@@ -157,7 +157,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     user ? alertSectionIds(user.id) : Promise.resolve(new Set<string>()),
   ]);
   // From the advisor's side every edit looks applied: their pending removals are gone and their pending adds are in. The student sees all of it as suggestions.
-  const pendAll = user && (viewed || !hostMode) && !isGuestUser(user) ? await pendingForGrid(user.id) : ({ adds: [], removing: new Set<string>() } as Awaited<ReturnType<typeof pendingForGrid>>);
+  const pendAll = user && (viewed || !hostMode) && !isGuestUser(user) ? await pendingForGrid(user.id, undefined, viewed ? me!.id : undefined) : ({ adds: [], removing: new Set<string>() } as Awaited<ReturnType<typeof pendingForGrid>>);
   const enrollments = viewing ? enrollmentsAll.filter((e) => !pendAll.removing.has(e.section.id)) : enrollmentsAll;
   const allEnrollments = viewing ? allEnrollmentsAll.filter((e) => !pendAll.removing.has(e.section.id)) : allEnrollmentsAll;
   const sections = enrollments.map((e) => e.section);

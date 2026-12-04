@@ -49,7 +49,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const gridDenied = view.denied;
 
   const term = one(sp.term) || (await preferredTerm()) || (await defaultTerm());
-  const pendView = user && (viewed || !hostMode) ? await pendingForGrid((viewed ?? user).id, term) : null;
+  const pendView = user && (viewed || !hostMode) ? await pendingForGrid((viewed ?? user).id, term, viewed ? user.id : undefined) : null;
   // An advisor sees their own edits as applied; the student sees adds as neon-blue suggestions.
   const suggestedSecs = viewed ? [] : pendView?.adds ?? [];
   refreshInBackground(term); // seats / perms / times: re-check the live feed after responding

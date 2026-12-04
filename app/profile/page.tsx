@@ -368,7 +368,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
                   <ConfirmForm
                     action={disconnectAction}
                     title={`Remove ${g.name}?`}
-                    message={`${g.name} will no longer be able to see your four-year course schedule. They would need to send a new invite or request to reconnect.`}
+                    message={`You won't be connected to ${g.name} after this, and they won't be able to look at your planner.`}
                     buttonLabel="Remove"
                   >
                     <input type="hidden" name="id" value={g.id} />

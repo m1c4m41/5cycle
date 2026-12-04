@@ -37,7 +37,7 @@ export function PersonRow({ p, next, disconnect, extra, liveUntil }: { p: Person
           <ConfirmForm
             action={disconnectAction}
             title={`Remove ${p.name}?`}
-            message={`You and ${p.name} will no longer be connected on 5Cycle, and you will stop seeing each other's four-year schedule access. To reconnect, a new invite is needed.`}
+            message={`You won't be connected to ${p.name} after this, and you won't be able to look at their planner.`}
             buttonLabel="Remove"
           >
             <input type="hidden" name="id" value={p.id} />
