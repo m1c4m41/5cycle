@@ -147,7 +147,7 @@ export function MailForm({ audiences, people, next }: { audiences: { value: stri
 
 export type SessionItem = { id: string; student_name: string; starts_at: number; ends_at: number; status: string };
 
-export function SessionForm({ people, next }: { people: Person[]; next: string }) {
+export function SessionForm({ people, next, defaults }: { people: Person[]; next: string; defaults?: { title: string; date: string; start: string; end: string; checked: string[] } }) {
   const tomorrow = new Date(Date.now() + 86400_000).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
   return (
     <form action={sendSessionAction} className="space-y-3">
@@ -158,11 +158,11 @@ export function SessionForm({ people, next }: { people: Person[]; next: string }
       <div className="grid gap-2 sm:grid-cols-4">
         <div className="sm:col-span-4">
           <label className="label" htmlFor="ses-title">Title (optional)</label>
-          <input id="ses-title" name="title" maxLength={80} className="input" placeholder="Spring planning" />
+          <input id="ses-title" name="title" maxLength={80} className="input" placeholder="Spring planning" defaultValue={defaults?.title} />
         </div>
-        <div><label className="label" htmlFor="ses-date">Day</label><input id="ses-date" name="date" type="date" required defaultValue={tomorrow} className="input" /></div>
-        <div><label className="label" htmlFor="ses-start">From</label><input id="ses-start" name="start" type="time" required defaultValue="14:00" className="input" /></div>
-        <div><label className="label" htmlFor="ses-end">To</label><input id="ses-end" name="end" type="time" required defaultValue="14:30" className="input" /></div>
+        <div><label className="label" htmlFor="ses-date">Day</label><input id="ses-date" name="date" type="date" required defaultValue={defaults?.date ?? tomorrow} className="input" /></div>
+        <div><label className="label" htmlFor="ses-start">From</label><input id="ses-start" name="start" type="time" required defaultValue={defaults?.start ?? "14:00"} className="input" /></div>
+        <div><label className="label" htmlFor="ses-end">To</label><input id="ses-end" name="end" type="time" required defaultValue={defaults?.end ?? "14:30"} className="input" /></div>
       </div>
       {people.length === 0 ? (
         <p className="text-sm text-ink-500">No students to invite yet.</p>
@@ -171,7 +171,7 @@ export function SessionForm({ people, next }: { people: Person[]; next: string }
           <legend className="label">Send to</legend>
           <ul className="grid gap-1 sm:grid-cols-2">
             {people.map((p) => (
-              <li key={p.id}><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="to" value={p.id} /> {p.name}</label></li>
+              <li key={p.id}><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="to" value={p.id} defaultChecked={defaults?.checked.includes(p.id)} /> {p.name}</label></li>
             ))}
           </ul>
         </fieldset>

@@ -413,3 +413,22 @@ CREATE TABLE IF NOT EXISTS suggestions (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sugg_to ON suggestions(to_id);
+
+-- Advisor / mentor calendar: a secret iCal link (Google Calendar, Outlook, ...) synced on demand, plus meetings added by hand.
+CREATE TABLE IF NOT EXISTS calendar_feeds (
+  user_id     TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  url         TEXT NOT NULL,
+  last_synced INTEGER,
+  last_error  TEXT
+);
+CREATE TABLE IF NOT EXISTS calendar_events (
+  id        TEXT PRIMARY KEY,
+  user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source    TEXT NOT NULL,                   -- 'ics' | 'manual'
+  starts_at INTEGER NOT NULL,
+  ends_at   INTEGER NOT NULL,
+  title     TEXT NOT NULL,
+  link      TEXT,                            -- Google Meet / Zoom / Calendly page
+  attendees TEXT NOT NULL DEFAULT '[]'       -- JSON array of lowercase emails
+);
+CREATE INDEX IF NOT EXISTS idx_cal_user_time ON calendar_events(user_id, starts_at);

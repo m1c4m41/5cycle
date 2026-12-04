@@ -4,6 +4,7 @@ import { currentUser, isGuestUser } from "@/lib/session";
 import { enterModeAction, exitModeAction, inviteMenteeAction } from "@/actions/advising";
 import { audiencesFor, guidesOf, isMentor, liveStudents, menteesOf, pendingInvitesFrom, sessionsOfHost, siteOrigin } from "@/lib/advising";
 import { inAdvisingMode } from "@/lib/advising-mode";
+import { CalendarPanel } from "@/components/CalendarPanel";
 import { ContactForm, Flash, InviteForm, MailForm, PendingList, PersonRow, SessionForm, SessionList } from "@/components/AdvisingBits";
 
 export const dynamic = "force-dynamic";
@@ -59,6 +60,7 @@ export default async function MentorPage({ searchParams }: { searchParams: Promi
           <ul className="mt-2 divide-y divide-ink-100">{mentees.map((p) => <PersonRow key={p.id} p={p} next="/mentor" disconnect liveUntil={liveUntil.get(p.id)} />)}</ul>
         )}
       </section>
+      <CalendarPanel user={user} base="/mentor" month={one(sp.month)} meetingId={one(sp.meeting)} />
       <section className="card card-pad">
         <h2 className="text-lg font-bold">Send a session link</h2>
         <SessionForm people={mentees} next="/mentor" />

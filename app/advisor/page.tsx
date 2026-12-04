@@ -6,6 +6,7 @@ import { inviteAction } from "@/actions/advising";
 import { audiencesFor, allStudentsOf, liveStudents, mentorsOf, pendingInvitesFrom, sessionsOfHost, siteOrigin } from "@/lib/advising";
 import { MailForm, ContactForm, Flash, InviteForm, PendingList, PersonRow, SessionForm, SessionList } from "@/components/AdvisingBits";
 import { cn } from "@/lib/util";
+import { CalendarPanel } from "@/components/CalendarPanel";
 
 export const dynamic = "force-dynamic";
 type SP = Record<string, string | string[] | undefined>;
@@ -65,7 +66,7 @@ export default async function AdvisorPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const tab = ["mentors", "students", "mail", "sessions", "invite", "contact"].includes(one(sp.tab)) ? one(sp.tab) : "mentors";
+  const tab = ["mentors", "students", "calendar", "mail", "sessions", "invite", "contact"].includes(one(sp.tab)) ? one(sp.tab) : "mentors";
   const [students, mentors, pendingMentor, pendingStudent, audiences, live, sessions] = await Promise.all([
     allStudentsOf(user.id),
     mentorsOf(user.id),
@@ -79,6 +80,7 @@ export default async function AdvisorPage({ searchParams }: { searchParams: Prom
   const TABS = [
     { id: "mentors", label: `Mentors (${mentors.length})` },
     { id: "students", label: `Students (${students.length})` },
+    { id: "calendar", label: "Calendar" },
     { id: "mail", label: "Mail" },
     { id: "sessions", label: "Sessions" },
     { id: "invite", label: "Invites" },
@@ -139,6 +141,8 @@ export default async function AdvisorPage({ searchParams }: { searchParams: Prom
           )}
         </section>
       )}
+
+      {tab === "calendar" && <CalendarPanel user={user} base="/advisor?tab=calendar" month={one(sp.month)} meetingId={one(sp.meeting)} />}
 
       {tab === "mail" && (
         <section className="card card-pad">
