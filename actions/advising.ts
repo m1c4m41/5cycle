@@ -105,6 +105,7 @@ export async function exitModeAction(): Promise<void> {
   const jar = await cookies();
   jar.delete(MODE_COOKIE);
   jar.delete(TARGETS_COOKIE);
+  jar.delete("adv_view");
   redirect("/planner");
 }
 

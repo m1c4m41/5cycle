@@ -6,6 +6,8 @@ import { HeroTutorial } from "@/components/HeroTutorial";
 import { Reveal } from "@/components/Reveal";
 import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { SegmentDots } from "@/components/SegmentDots";
+import { currentUser } from "@/lib/session";
+import { inAdvisingMode } from "@/lib/advising-mode";
 
 /**
  * Landing page. Server component on purpose: the numbers below are read from
@@ -94,6 +96,8 @@ const STEPS: { title: string; body: string }[] = [
 
 export default async function HomePage() {
   const snap = await adminSnapshot();
+  // Advisors and mentors in advising mode don't get the student tutorials.
+  const noTutorial = await inAdvisingMode(await currentUser());
   const stats = snap.stats;
 
   const sectionsBySchool = new Map(stats.bySchool.map((r) => [r.school, Number(r.n)]));
@@ -128,7 +132,7 @@ export default async function HomePage() {
             <Link href="/signup" className="btn-glass">
               Create an account
             </Link>
-            <HeroTutorial />
+            {!noTutorial && <HeroTutorial />}
           </div>
         </Reveal>
       </header>
@@ -230,7 +234,7 @@ export default async function HomePage() {
       {/* ------------------------- updates and tutorials ------------------------- */}
       <section id="updates" className="scroll-mt-24 space-y-6">
         <Reveal>
-          <h2 className="text-3xl font-bold tracking-tight text-ink-900">Updates &amp; tutorials</h2>
+          <h2 className="text-3xl font-bold tracking-tight text-ink-900">{noTutorial ? "Updates" : "Updates & tutorials"}</h2>
         </Reveal>
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
           <Reveal>
@@ -254,9 +258,11 @@ export default async function HomePage() {
               </ul>
             </section>
           </Reveal>
-          <Reveal delay={120}>
-            <FeatureTours />
-          </Reveal>
+          {!noTutorial && (
+            <Reveal delay={120}>
+              <FeatureTours />
+            </Reveal>
+          )}
         </div>
       </section>
 

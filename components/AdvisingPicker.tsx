@@ -5,7 +5,7 @@ import { StudentSelect } from "@/components/StudentSelect";
 import { suggestTargets } from "@/lib/advising-mode";
 
 /** Planner header for advisors and mentors in advising mode: open a student's plan, and choose who suggestions go to. */
-export async function AdvisingPicker({ me, currentId, term, showTargets = true }: { me: UserRow; currentId: string; term: string; showTargets?: boolean }) {
+export async function AdvisingPicker({ me, currentId, term, showTargets = true, action = "/planner" }: { me: UserRow; currentId: string; term: string; showTargets?: boolean; action?: string }) {
   const [live, targets, cats] = await Promise.all([liveStudents(me.id), suggestTargets(me), pickerCategories(me)]);
   const liveIds = new Set(live.map((p) => p.id));
   const selCats = cats.map((c) => ({ ...c, groups: c.groups.map((g) => ({ label: g.label, people: g.people.map((p) => ({ id: p.id, name: p.name, live: liveIds.has(p.id) })) })) }));
@@ -16,13 +16,14 @@ export async function AdvisingPicker({ me, currentId, term, showTargets = true }
   const here = `/planner?term=${term}${currentId ? `&student=${currentId}` : ""}`;
   return (
     <section className="card card-pad space-y-3" aria-label="Advising">
-      <form method="get" action="/planner" className="flex flex-wrap items-end gap-2">
+      <form method="get" action={action} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="term" value={term} />
         <div className="min-w-[14rem]">
           <label className="label" htmlFor="student">Open a student&rsquo;s plan</label>
           <StudentSelect categories={selCats} current={currentId} id="student" placeholder="Choose a student" />
         </div>
         <button className="btn btn-secondary">Open</button>
+        {currentId && <a href={`/advising/view?student=&to=${encodeURIComponent(action)}`} className="btn btn-ghost" title="Close this student everywhere (Catalog, Planner, Checklist)">Close</a>}
         <span className="text-xs text-ink-500">Plans open only during a session the student accepted.</span>
       </form>
 

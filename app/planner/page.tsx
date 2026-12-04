@@ -62,6 +62,7 @@ import { endSessionAction, suggestAction } from "@/actions/advising";
 import { Countdown } from "@/components/Countdown";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { LiveSuggestions } from "@/components/LiveSuggestions";
+import { resolveView } from "@/lib/advising-view";
 import { AdvisingPicker } from "@/components/AdvisingPicker";
 import { GuideCards } from "@/components/GuideCards";
 import { TermRemember } from "@/components/TermRemember";
@@ -122,16 +123,10 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
 
   // An advisor / mentor opening a student's plan: allowed only inside a live session. The page then shows the student's data, read-only.
-  const studentParam = one(sp.student);
-  let viewing: { session: Awaited<ReturnType<typeof liveSession>> } | null = null;
-  let viewed = null as Awaited<ReturnType<typeof userRowById>> | null;
-  if (me && studentParam && studentParam !== me.id) {
-    const sess = (await inAdvisingMode(me)) && (await canReach(me.id, studentParam)) ? await liveSession(me.id, studentParam) : undefined;
-    if (!sess) redirect("/planner?err=" + encodeURIComponent("You can only open a student's plan during a session they accepted."));
-    viewed = (await userRowById(studentParam)) ?? null;
-    if (!viewed) redirect("/planner");
-    viewing = { session: sess };
-  }
+  const view = await resolveView(me, "/planner", sp);
+  if (view.denied) redirect("/planner?err=" + encodeURIComponent("You can only open a student's plan during a session they accepted."));
+  const viewed = view.viewed;
+  const viewing = viewed ? { session: view.session } : null;
   const user = viewed ?? me;
   const hostMode = !!me && (await inAdvisingMode(me));
   const advisorOwn = hostMode && !viewing;

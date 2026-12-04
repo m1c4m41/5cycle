@@ -15,6 +15,7 @@ export async function StudentGridPicker({ me, sp, currentId, denied }: { me: Use
       <div className="flex gap-2">
         <StudentSelect categories={selCats} current={currentId} id="grid-student" placeholder="The grid (no student)" />
         <button className="btn btn-secondary">Open</button>
+        {currentId && <a href={`/advising/view?student=&to=${encodeURIComponent("/catalog")}`} className="btn btn-ghost" title="Close this student everywhere (Catalog, Planner, Checklist)">Close</a>}
       </div>
       {denied && <p className="text-xs text-red-700">You can only look at a student&rsquo;s grid during a session they accepted.</p>}
     </form>

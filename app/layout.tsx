@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { BackMarker } from "@/components/BackMarker";
 import { ScrollKeeper } from "@/components/ScrollKeeper";
 import { currentUser } from "@/lib/session";
+import { inAdvisingMode } from "@/lib/advising-mode";
 
 // Course codes, times and other "course" text use Inter (see --font-mono in globals.css).
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -45,7 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ScrollKeeper />
         </Suspense>
         <Nav />
-        <Tour signedIn={!!user} hasTrack={!!user?.track_id} />
+        {!(await inAdvisingMode(user)) && <Tour signedIn={!!user} hasTrack={!!user?.track_id} />}
         <VerifyBanner />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
         <footer className="mt-12 border-t border-ink-200 bg-white">

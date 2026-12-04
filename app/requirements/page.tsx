@@ -8,7 +8,11 @@
  * group, and Educational-Objective / Breadth groups may double-dip a course
  * that already counts elsewhere in the same set.
  */
-import { bounceAdvisor } from "@/lib/advising";
+import { redirect } from "next/navigation";
+import { inAdvisingMode } from "@/lib/advising-mode";
+import { resolveView } from "@/lib/advising-view";
+import { AdvisingPicker } from "@/components/AdvisingPicker";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import Link from "next/link";
 import {
   removeManualCourseAction,
@@ -778,9 +782,24 @@ export default async function RequirementsPage({
 }: {
   searchParams: Promise<SP>;
 }) {
-  await bounceAdvisor();
   const sp = await searchParams;
-  const user = await currentUser();
+  const me = await currentUser();
+  // Advisors / mentors in advising mode see the open student's checklist (read-only), or pick one first.
+  const hostMode = !!me && (await inAdvisingMode(me));
+  const view = await resolveView(me, "/requirements", sp);
+  if (view.denied) redirect("/requirements?err=" + encodeURIComponent("You can only open a student's checklist during a session they accepted."));
+  if (hostMode && me && !view.viewed) {
+    return (
+      <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 sm:px-6">
+        <h1 className="text-2xl font-bold tracking-tight">Checklist</h1>
+        <p className="text-sm text-ink-600">Open a student to see their requirement checklist. It opens only during a session they accepted.</p>
+        {one(sp.err) && <div className="card card-pad border-red-300 bg-red-50 text-sm text-red-800">{one(sp.err)}</div>}
+        <AdvisingPicker me={me} currentId="" term="" showTargets={false} action="/requirements" />
+      </div>
+    );
+  }
+  const readOnly = !!view.viewed;
+  const user = view.viewed ?? me;
 
   /* Guests: read-only preview of one campus's published sets, nothing ticked. */
   const askedSchool = one(sp.school).toUpperCase();
@@ -891,6 +910,7 @@ export default async function RequirementsPage({
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Requirement checklist</h1>
+          {readOnly && <AutoRefresh seconds={30} />}
           {user ? (
             <p className="mt-1 text-sm text-ink-600">
               {user.name} · {schoolShort(user.school)}
@@ -1318,47 +1338,47 @@ export default async function RequirementsPage({
                         )}
                       </div>
 
-                      <details className="mt-2" data-tour="counting-details">
-                        <summary className="cursor-pointer select-none text-xs font-semibold text-ink-700">
-                          {currentIds.length > 0
-                            ? "Edit the checked boxes"
-                            : "Check the boxes this course counts toward"}
-                        </summary>
-                        <form
-                          action={saveCourseCounting}
-                          className="mt-2 space-y-3 rounded-lg border border-ink-100 bg-ink-50/50 p-3"
-                        >
-                          <input type="hidden" name="courseId" value={s.id} />
-                          <input type="hidden" name="courseKind" value={isManual ? "manual" : "section"} />
-                          <input type="hidden" name="next" value={nextHref} />
-                          <GroupCheckboxes
-                            key={currentIds.join(",")}
-                            sets={countingSetsFor(sets, s)}
-                            checked={currentIds}
-                            policy={overlapPolicyFor(user.school)}
-                  pairUse={pairUseFrom(assignments ?? { sections: new Map(), manuals: new Map() }, sets, s.id, plannedAll)}
-                            strictGe={!isManual}
-                            half={s.credits_5c < 1}
-                          />
-                          <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 pt-2">
-                            <input
-                              type="text"
-                              name="note"
-                              defaultValue={currentNote ?? ""}
-                              placeholder="advisor note (optional)"
-                              className="input w-56 max-w-full text-xs"
+                      {!readOnly && (                      <details className="mt-2" data-tour="counting-details">
+                          <summary className="cursor-pointer select-none text-xs font-semibold text-ink-700">
+                            {currentIds.length > 0
+                              ? "Edit the checked boxes"
+                              : "Check the boxes this course counts toward"}
+                          </summary>
+                          <form
+                            action={saveCourseCounting}
+                            className="mt-2 space-y-3 rounded-lg border border-ink-100 bg-ink-50/50 p-3"
+                          >
+                            <input type="hidden" name="courseId" value={s.id} />
+                            <input type="hidden" name="courseKind" value={isManual ? "manual" : "section"} />
+                            <input type="hidden" name="next" value={nextHref} />
+                            <GroupCheckboxes
+                              key={currentIds.join(",")}
+                              sets={countingSetsFor(sets, s)}
+                              checked={currentIds}
+                              policy={overlapPolicyFor(user.school)}
+                    pairUse={pairUseFrom(assignments ?? { sections: new Map(), manuals: new Map() }, sets, s.id, plannedAll)}
+                              strictGe={!isManual}
+                              half={s.credits_5c < 1}
                             />
-                            <button type="submit" className="btn-secondary text-xs">
-                              Save boxes
-                            </button>
-                            <button type="submit" name="release" value="1" className="btn-ghost text-xs">
-                              ↩ Release all — let the engine decide
-                            </button>
-                          </div>
-                        </form>
-                      </details>
+                            <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 pt-2">
+                              <input
+                                type="text"
+                                name="note"
+                                defaultValue={currentNote ?? ""}
+                                placeholder="advisor note (optional)"
+                                className="input w-56 max-w-full text-xs"
+                              />
+                              <button type="submit" className="btn-secondary text-xs">
+                                Save boxes
+                              </button>
+                              <button type="submit" name="release" value="1" className="btn-ghost text-xs">
+                                ↩ Release all — let the engine decide
+                              </button>
+                            </div>
+                          </form>
+                        </details>)}
 
-                      {isManual && (
+                      {isManual && !readOnly && (
                         <form action={removeManualCourseAction} className="mt-2">
                           <input type="hidden" name="id" value={s.id} />
                           <input type="hidden" name="next" value={nextHref} />

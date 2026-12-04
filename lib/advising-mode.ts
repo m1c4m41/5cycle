@@ -6,6 +6,7 @@ import type { UserRow } from "@/lib/types";
 
 export const MODE_COOKIE = "adv_mode";
 export const TARGETS_COOKIE = "adv_targets";
+const VIEW = "adv_view";
 
 export async function inAdvisingMode(u: UserRow | null): Promise<boolean> {
   if (!u) return false;
@@ -17,8 +18,11 @@ export async function inAdvisingMode(u: UserRow | null): Promise<boolean> {
 /** Who "Suggest" buttons currently send to: the chosen students that still have a live session. */
 export async function suggestTargets(u: UserRow | null): Promise<(Person & { ends_at: number })[]> {
   if (!u || !(await inAdvisingMode(u))) return [];
-  const raw = (await cookies()).get(TARGETS_COOKIE)?.value ?? "";
-  const ids = new Set(raw.split(",").filter(Boolean));
+  const jar = await cookies();
+  // The student whose plan is open is always a target, plus anyone ticked in the planner.
+  const ids = new Set((jar.get(TARGETS_COOKIE)?.value ?? "").split(",").filter(Boolean));
+  const open = jar.get(VIEW)?.value;
+  if (open) ids.add(open);
   if (!ids.size) return [];
   return (await liveStudents(u.id)).filter((p) => ids.has(p.id));
 }

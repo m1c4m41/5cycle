@@ -271,7 +271,8 @@ export function SectionCard({
 }
 
 import { EnrollButton } from "./EnrollButton";
-import { suggestAction } from "@/actions/advising";
+import { answerSuggestionAction, suggestAction } from "@/actions/advising";
+import { pendingSuggestionsFor } from "@/lib/advising";
 import { inAdvisingMode, suggestTargets } from "@/lib/advising-mode";
 import { currentUser } from "@/lib/session";
 
@@ -293,8 +294,25 @@ async function EnrollSlot({
   const me = await currentUser();
   const targets = await suggestTargets(me);
   const hosting = await inAdvisingMode(me);
+  // On the student's side: a pending suggestion for this very class shows highlighted, with a yes / no right here.
+  const sug = me && !hosting ? (await pendingSuggestionsFor(me.id)).find((g) => g.section_id === s.id) : undefined;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
+      {sug && (
+        <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border-2 border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span>💡 <strong>{sug.from_name}</strong> suggests you {sug.action === "add" ? "add" : "remove"} this class</span>
+          <span className="ml-auto flex gap-2">
+            <form action={answerSuggestionAction}>
+              <input type="hidden" name="id" value={sug.id} /><input type="hidden" name="answer" value="yes" /><input type="hidden" name="next" value={next ?? "/catalog"} />
+              <button className="btn btn-primary px-3 py-1 text-xs">Accept</button>
+            </form>
+            <form action={answerSuggestionAction}>
+              <input type="hidden" name="id" value={sug.id} /><input type="hidden" name="answer" value="no" /><input type="hidden" name="next" value={next ?? "/catalog"} />
+              <button className="btn btn-secondary px-3 py-1 text-xs">Ignore</button>
+            </form>
+          </span>
+        </div>
+      )}
       {targets.length > 0 ? (
         <form action={suggestAction}>
           <input type="hidden" name="sectionId" value={s.id} />

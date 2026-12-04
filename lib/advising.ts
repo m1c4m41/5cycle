@@ -376,8 +376,8 @@ export async function userRowById(id: string): Promise<UserRow | undefined> {
 
 /** Suggestions waiting on this student, newest first. */
 export async function pendingSuggestionsFor(studentId: string) {
-  return all<{ id: string; action: "add" | "remove"; label: string; from_name: string; created_at: string }>(
-    "SELECT g.id, g.action, g.label, g.created_at, u.name from_name FROM suggestions g JOIN users u ON u.id = g.from_id WHERE g.to_id = ? AND g.status = 'pending' ORDER BY g.created_at DESC LIMIT 20",
+  return all<{ id: string; action: "add" | "remove"; section_id: string; label: string; from_name: string; created_at: string }>(
+    "SELECT g.id, g.action, g.section_id, g.label, g.created_at, u.name from_name FROM suggestions g JOIN users u ON u.id = g.from_id WHERE g.to_id = ? AND g.status = 'pending' ORDER BY g.created_at DESC LIMIT 20",
     [studentId],
   );
 }

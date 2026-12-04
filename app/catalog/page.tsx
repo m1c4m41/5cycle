@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { getSection, searchSections, facets, termsWithQuery } from "@/lib/catalog";
 import { currentTermId } from "@/lib/ingest";
-import { currentUser } from "@/lib/session";
+import { currentUser, isGuestUser } from "@/lib/session";
 import { enrolledSections, findConflicts } from "@/lib/schedule";
 import { fulfillmentFor, setsForUser } from "@/lib/requirements";
 import { SCHOOLS } from "@/lib/constants";
@@ -11,6 +11,8 @@ import { findGapFillers, type GapResult } from "@/lib/gapfill";
 import { refreshInBackground } from "@/lib/refresh";
 import { defaultTerm, preferredTerm } from "@/lib/term-pref";
 import { SuggestBar } from "@/components/SuggestBar";
+import { resolveView } from "@/lib/advising-view";
+import { LiveSuggestions } from "@/components/LiveSuggestions";
 import { TermRemember } from "@/components/TermRemember";
 import type { RequirementSet, Section } from "@/lib/types";
 import { SectionCard, type FitInfo } from "@/components/SectionCard";
@@ -39,14 +41,11 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const user = await currentUser();
 
   // Advisors / mentors in advising mode may open a student's grid, but only inside a live session.
-  const wantStudent = one(sp.student);
   const hostMode = !!user && (await inAdvisingMode(user));
-  const viewed =
-    hostMode && user && wantStudent && wantStudent !== user.id && (await canReach(user.id, wantStudent)) && (await liveSession(user.id, wantStudent))
-      ? await userRowById(wantStudent)
-      : undefined;
+  const view = await resolveView(user, "/catalog", sp);
+  const viewed = view.viewed ?? undefined;
   const gridWho = viewed ? `${viewed.name}’s` : hostMode ? "the" : "your";
-  const gridDenied = hostMode && !!wantStudent && !viewed;
+  const gridDenied = view.denied;
 
   const term = one(sp.term) || (await preferredTerm()) || (await defaultTerm());
   refreshInBackground(term); // seats / perms / times: re-check the live feed after responding
@@ -163,6 +162,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
     <div className="flex flex-col gap-5">
       <TermRemember term={term} explicit={!!one(sp.term)} />
       <SuggestBar next="/catalog" />
+      {user && !hostMode && !isGuestUser(user) && <LiveSuggestions userId={user.id} next="/catalog" />}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Course catalog</h1>

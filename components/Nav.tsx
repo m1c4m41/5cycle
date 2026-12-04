@@ -25,7 +25,7 @@ export async function Nav() {
   const hosting = !!user && (user.role === "advisor" || (mentor && (await inAdvisingMode(user))));
   const links =
     hosting
-      ? [{ href: "/catalog", label: "Catalog" }, { href: "/planner", label: "Planner" }, { href: user!.role === "advisor" ? "/advisor" : "/mentor", label: "Advising" }, { href: "/feedback", label: "Feedback" }]
+      ? [{ href: "/catalog", label: "Catalog" }, { href: "/planner", label: "Planner" }, { href: "/requirements", label: "Checklist" }, { href: user!.role === "advisor" ? "/advisor" : "/mentor", label: "Advising" }, { href: "/feedback", label: "Feedback" }]
       : mentor
         ? [...LINKS.filter((l) => l.href !== "/feedback"), { href: "/mentor", label: "Advising" }, { href: "/feedback", label: "Feedback" }]
         : LINKS;
