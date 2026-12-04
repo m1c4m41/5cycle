@@ -63,6 +63,7 @@ import { Countdown } from "@/components/Countdown";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { LiveSuggestions } from "@/components/LiveSuggestions";
 import { resolveView } from "@/lib/advising-view";
+import { pendingForGrid } from "@/lib/advising";
 import { AdvisingPicker } from "@/components/AdvisingPicker";
 import { GuideCards } from "@/components/GuideCards";
 import { TermRemember } from "@/components/TermRemember";
@@ -163,7 +164,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         .filter((m) => m.term_id === term)
         .map((m) => manualPseudoSection(m, user.school))
     : [];
-  const allSections = [...sections, ...manualSections];
+  const pend = user && (viewed || !hostMode) && !isGuestUser(user) ? await pendingForGrid(user.id, term) : { adds: [] as typeof sections, removing: new Set<string>() };
+  const suggestedAdds = pend.adds.filter((a) => !sections.some((x) => x.id === a.id));
+  const allSections = [...sections, ...manualSections, ...suggestedAdds];
   const manualCredits = Number(
     manualSections.reduce((a, s) => a + s.credits_5c, 0).toFixed(2),
   );
@@ -865,7 +868,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                         <input type="hidden" name="sectionId" value={s.id} />
                         <input type="hidden" name="action" value="remove" />
                         <input type="hidden" name="next" value={selfHref} />
-                        <button className="btn-secondary" title="Sends a suggestion; they approve or decline">Suggest removing</button>
+                        {pend.removing.has(s.id) ? <span className="chip border-[#00b7ff] bg-[#00b7ff]/10 text-ink-700">💡 Removal suggested</span> : <button className="btn-secondary" title="Sends a suggestion; they approve or decline">Suggest removing</button>}
                       </form>
                     ) : (
                       <EnrollButton sectionId={s.id} inPlan={plannedIds.has(s.id)} />
@@ -874,6 +877,10 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 pt-2">
+                  {viewing ? (
+                    <span className="chip border-ink-200 bg-ink-50 text-ink-700">{PLAN_STATUSES.find((o) => o.value === (e.status === "waitlist" ? "planned" : e.status))?.label ?? e.status}</span>
+                  ) : (
+                    <>
                   <StatusSelect
                     id={`st-${e.id}`}
                     sectionId={s.id}
@@ -889,6 +896,8 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                       <SeatAlertToggle sectionId={s.id} on={on} />
                     ) : null;
                   })()}
+                    </>
+                  )}
                   {perm && (
                     <a
                       href={SCHOOL_BY_CODE[user.school].registrarUrl}
@@ -972,7 +981,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               <span className="text-xs text-ink-500">08:00 – 22:00</span>
             </div>
             {allSections.length ? (
-              <Timetable sections={allSections} targetHeight={520} />
+              <Timetable sections={allSections} targetHeight={520} suggestedIds={new Set(suggestedAdds.map((a) => a.id))} />
             ) : (
               <p className="text-sm text-ink-500">
                 {abroad

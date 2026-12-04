@@ -12,6 +12,7 @@ import { refreshInBackground } from "@/lib/refresh";
 import { defaultTerm, preferredTerm } from "@/lib/term-pref";
 import { SuggestBar } from "@/components/SuggestBar";
 import { resolveView } from "@/lib/advising-view";
+import { pendingForGrid } from "@/lib/advising";
 import { LiveSuggestions } from "@/components/LiveSuggestions";
 import { TermRemember } from "@/components/TermRemember";
 import type { RequirementSet, Section } from "@/lib/types";
@@ -48,6 +49,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const gridDenied = view.denied;
 
   const term = one(sp.term) || (await preferredTerm()) || (await defaultTerm());
+  const suggestedSecs = user && (viewed || !hostMode) ? (await pendingForGrid((viewed ?? user).id, term)).adds : [];
   refreshInBackground(term); // seats / perms / times: re-check the live feed after responding
   const q = one(sp.q);
   const schools = list(sp.school);
@@ -499,6 +501,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                 meetings: s.meetings.map((m) => formatMeeting(m)),
                 instructors: s.instructors.map((i) => i.name).join(", "),
               }))}
+              suggested={suggestedSecs.map(toGridSection)}
               credits={cr(planned.reduce((a, s) => a + s.credits_5c, 0))}
             />
           </aside>

@@ -41,8 +41,10 @@ function accent(code: string) {
 
 /** A bright, unmistakable colour for the class being previewed (not any campus's colour). */
 const PREVIEW = "#e11dd0";
+/** Neon blue for classes an advisor / mentor has suggested but the student has not accepted yet. */
+const SUGGEST = "#00b7ff";
 
-function Block({ b, axis, ghost, conflict }: { b: GridBlock; axis: Axis; ghost?: boolean; conflict?: boolean }) {
+function Block({ b, axis, ghost, conflict, suggested }: { b: GridBlock; axis: Axis; ghost?: boolean; conflict?: boolean; suggested?: boolean }) {
   const top = offsetIn(axis, b.start);
   const bottom = offsetIn(axis, b.end);
   const height = Math.max(bottom - top, 20);
@@ -53,7 +55,9 @@ function Block({ b, axis, ghost, conflict }: { b: GridBlock; axis: Axis; ghost?:
     <Link
       href={`/section/${encodeURIComponent(b.section.id)}`}
       className={
-        ghost
+        suggested
+          ? "absolute z-10 overflow-hidden rounded-md border-2 px-1 py-0.5 text-[10px] leading-tight hover:z-20"
+          : ghost
           ? "absolute z-10 overflow-hidden rounded-md border-2 border-dashed px-1 py-0.5 text-[10px] leading-tight hover:z-20"
           : "absolute overflow-hidden rounded-md border px-1 py-0.5 text-[10px] leading-tight shadow-sm hover:z-20 hover:shadow"
       }
@@ -62,17 +66,20 @@ function Block({ b, axis, ghost, conflict }: { b: GridBlock; axis: Axis; ghost?:
         height: `${height}px`,
         left,
         width,
-        borderColor: conflict ? "#d97706" : ghost ? PREVIEW : color,
-        background: ghost
+        borderColor: suggested ? SUGGEST : conflict ? "#d97706" : ghost ? PREVIEW : color,
+        background: suggested
+          ? `color-mix(in srgb, ${SUGGEST} 22%, var(--app-surface))`
+          : ghost
           ? `repeating-linear-gradient(135deg, color-mix(in srgb, ${PREVIEW} 55%, transparent) 0 6px, color-mix(in srgb, ${PREVIEW} 32%, transparent) 6px 12px)`
           : `color-mix(in srgb, ${color} 14%, var(--app-surface))`,
         color: "var(--color-ink-900)",
-        ...(ghost ? { boxShadow: `0 0 0 3px color-mix(in srgb, ${PREVIEW} 35%, transparent), 0 0 14px color-mix(in srgb, ${PREVIEW} 55%, transparent)` } : {}),
+        ...(suggested ? { boxShadow: `0 0 0 2px color-mix(in srgb, ${SUGGEST} 45%, transparent), 0 0 16px 2px ${SUGGEST}` } : ghost ? { boxShadow: `0 0 0 3px color-mix(in srgb, ${PREVIEW} 35%, transparent), 0 0 14px color-mix(in srgb, ${PREVIEW} 55%, transparent)` } : {}),
       }}
       title={`${b.section.code_string} — ${b.section.title} (${secondsTo12h(b.start)}–${secondsTo12h(b.end)})`}
     >
       <div className="truncate font-semibold" style={{ color: ghost ? "var(--color-ink-900)" : `color-mix(in srgb, ${color} var(--accent-lift, 100%), white)` }}>
-        {ghost && <span aria-hidden>👁 </span>}
+        {suggested && <span aria-hidden title="Suggested, waiting for the student">💡 </span>}
+        {ghost && !suggested && <span aria-hidden>👁 </span>}
         {conflict && !ghost && <span aria-hidden title="Overlaps another class">⚠ </span>}
         {b.section.department} {String(b.section.course_number).padStart(3, "0")}
         {b.section.suffix}
@@ -99,6 +106,7 @@ export function Timetable({
   targetHeight = 380,
   ghostIds,
   conflictIds,
+  suggestedIds,
 }: {
   sections: GridSection[];
   targetHeight?: number;
@@ -106,6 +114,8 @@ export function Timetable({
   ghostIds?: Set<string>;
   /** Classes that overlap another one: tagged ⚠. */
   conflictIds?: Set<string>;
+  /** Suggested by an advisor / mentor, not accepted yet: neon blue. */
+  suggestedIds?: Set<string>;
 }) {
   const blocks = toGridBlocks(sections);
   const days = WEEKDAY_ORDER.filter(
@@ -175,7 +185,7 @@ export function Timetable({
                   />
                 ))}
                 {(blocks[d] ?? []).map((b, i) => (
-                  <Block key={`${b.section.id}-${i}`} b={b} axis={axis} ghost={ghostIds?.has(b.section.id)} conflict={conflictIds?.has(b.section.id)} />
+                  <Block key={`${b.section.id}-${i}`} b={b} axis={axis} ghost={ghostIds?.has(b.section.id)} suggested={suggestedIds?.has(b.section.id)} conflict={conflictIds?.has(b.section.id)} />
                 ))}
               </div>
             ))}

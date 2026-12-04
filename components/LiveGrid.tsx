@@ -17,6 +17,7 @@ export function LiveGrid({
   title,
   plannerHref,
   emptyText,
+  suggested = [],
 }: {
   term: string;
   termName: string;
@@ -27,22 +28,26 @@ export function LiveGrid({
   title?: string;
   plannerHref?: string;
   emptyText?: string;
+  /** Classes suggested to this student and not accepted yet (neon blue). */
+  suggested?: GridSection[];
 }) {
   const { previews, clearPreviews, hidden } = useCatalogGrid();
 
-  const { sections, ghostIds, conflictIds, ghostCount } = useMemo(() => {
+  const { sections, ghostIds, suggestedIds, conflictIds, ghostCount } = useMemo(() => {
     const plannedIds = new Set(planned.map((s) => s.id));
     const visible = planned.filter((s) => !hidden.has(s.id));
     // A class you've since added is in the plan; no ghost for it.
     const ghosts = Object.values(previews).filter((g) => !plannedIds.has(g.id));
-    const all = [...visible, ...ghosts];
+    const sug = suggested.filter((g) => !plannedIds.has(g.id) && !previews[g.id]);
+    const all = [...visible, ...ghosts, ...sug];
     return {
       sections: all,
       ghostIds: new Set(ghosts.map((g) => g.id)),
+      suggestedIds: new Set(sug.map((g) => g.id)),
       conflictIds: overlappingIds(all),
       ghostCount: ghosts.length,
     };
-  }, [planned, previews, hidden]);
+  }, [planned, previews, hidden, suggested]);
 
   // Tag every planned class that overlaps another visible class in the list.
   const planConflicts = useMemo(
@@ -60,10 +65,16 @@ export function LiveGrid({
       </div>
 
       {sections.length > 0 ? (
-        <Timetable sections={sections} ghostIds={ghostIds} conflictIds={conflictIds} />
+        <Timetable sections={sections} ghostIds={ghostIds} suggestedIds={suggestedIds} conflictIds={conflictIds} />
       ) : (
         <p className="text-sm leading-relaxed text-ink-500">
           {emptyText ?? "Nothing on the grid yet. Click a class in the list to see where it would land — it’s only added to your plan when you press Add."}
+        </p>
+      )}
+
+      {suggestedIds.size > 0 && (
+        <p className="rounded-md border border-[#00b7ff] bg-[#00b7ff]/10 px-2.5 py-1.5 text-xs text-ink-700">
+          💡 {suggestedIds.size} suggested class{suggestedIds.size === 1 ? "" : "es"} in neon blue — not in the plan until the student accepts.
         </p>
       )}
 
