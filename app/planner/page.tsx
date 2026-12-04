@@ -147,7 +147,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   // Guests browse a live-but-empty plan; every user-owned state degrades to
   // its empty form so the same markup renders for both. All four user reads
   // are independent given (user, term) — one parallel fan-out.
-  const [enrollments, manualCourses, abroadMap, summary, assignments, allEnrollments, alertIds] = await Promise.all([
+  const [enrollmentsAll, manualCourses, abroadMap, summary, assignments, allEnrollmentsAll, alertIds] = await Promise.all([
     user ? listEnrollments(user.id, term) : Promise.resolve([] as Enrollment[]),
     user ? manualCoursesFor(user.id) : Promise.resolve([] as ManualCourse[]),
     user ? abroadFlagsFor(user.id) : Promise.resolve(new Map<string, boolean>()),
@@ -156,6 +156,10 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     user ? listEnrollments(user.id) : Promise.resolve([] as Enrollment[]),
     user ? alertSectionIds(user.id) : Promise.resolve(new Set<string>()),
   ]);
+  // From the advisor's side every edit looks applied: their pending removals are gone and their pending adds are in. The student sees all of it as suggestions.
+  const pendAll = user && (viewed || !hostMode) && !isGuestUser(user) ? await pendingForGrid(user.id) : ({ adds: [], removing: new Set<string>() } as Awaited<ReturnType<typeof pendingForGrid>>);
+  const enrollments = viewing ? enrollmentsAll.filter((e) => !pendAll.removing.has(e.section.id)) : enrollmentsAll;
+  const allEnrollments = viewing ? allEnrollmentsAll.filter((e) => !pendAll.removing.has(e.section.id)) : allEnrollmentsAll;
   const sections = enrollments.map((e) => e.section);
   const guides = user && !viewing && !isGuestUser(user) ? await guidesOf(user.id) : [];
   // Manually entered courses (study-abroad classes, transfer credit,
@@ -165,7 +169,6 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         .filter((m) => m.term_id === term)
         .map((m) => manualPseudoSection(m, user.school))
     : [];
-  const pendAll = user && (viewed || !hostMode) && !isGuestUser(user) ? await pendingForGrid(user.id) : { adds: [] as typeof sections, removing: new Set<string>() };
   const pend = { adds: pendAll.adds.filter((a) => a.term_id === term), removing: pendAll.removing };
   const suggestedAdds = pend.adds.filter((a) => !sections.some((x) => x.id === a.id));
   const pendingInfo = user && (viewed || !hostMode) && !isGuestUser(user) ? await pendingSuggestionsFor(user.id) : [];
@@ -207,11 +210,11 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
       termId: e.section.term_id,
       termLabel: termLabel(e.section.term_id),
       manual: false,
-      removing: pendAll.removing.has(e.section.id),
+      removing: !viewing && pendAll.removing.has(e.section.id),
     })),
     ...pendAll.adds
       .filter((a) => !allEnrollments.some((e) => e.section.id === a.id))
-      .map((a) => ({ id: a.id, code: a.code_string, title: a.title, credits: a.credits_5c, termId: a.term_id, termLabel: termLabel(a.term_id), manual: false, suggested: true })),
+      .map((a) => ({ id: a.id, code: a.code_string, title: a.title, credits: a.credits_5c, termId: a.term_id, termLabel: termLabel(a.term_id), manual: false, suggested: !viewing })),
     ...manualCourses.map((m) => {
       const label = /(Fall|Spring|Summer)\s+(\d{4})/i.exec(m.term_label);
       const fromLabel = label
@@ -800,9 +803,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               {suggestedAdds.map((s) => {
                 const g = pendingInfo.find((x) => x.section_id === s.id && x.action === "add");
                 return (
-                  <article key={s.id} className="card card-pad flex flex-wrap items-center gap-x-3 gap-y-1 border-2 border-[#00b7ff] bg-[#00b7ff]/10 shadow-[0_0_12px_1px_#00b7ff]">
+                  <article key={s.id} className={viewing ? "card card-pad flex flex-wrap items-center gap-x-3 gap-y-1" : "card card-pad flex flex-wrap items-center gap-x-3 gap-y-1 border-2 border-[#00b7ff] bg-[#00b7ff]/10 shadow-[0_0_12px_1px_#00b7ff]"}>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-[#0086c3]">💡 Suggested{g ? ` by ${g.from_name}` : ""}{viewing ? " · waiting for the student" : ""}</p>
+                      <p className={viewing ? "text-xs text-ink-500" : "text-xs font-semibold text-[#0086c3]"}>{viewing ? "Added · the student sees it as a suggestion until they accept" : `💡 Suggested${g ? ` by ${g.from_name}` : ""}`}</p>
                       <Link href={`/section/${encodeURIComponent(s.id)}`} className="font-mono text-sm font-bold hover:underline">{s.code_string}</Link>
                       <p className="text-sm text-ink-800">{truncate(s.title, 90)}</p>
                       <p className="text-xs text-ink-500">{s.meetings.length ? s.meetings.map((m) => `${m.days} ${secondsTo12h(m.start_time)}–${secondsTo12h(m.end_time)}`).join("; ") : "no meeting time in feed"}</p>
@@ -863,8 +866,26 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             return (
               <article
                 key={e.id}
-                className={`card card-pad space-y-2 ${clash ? "border-amber-400" : ""}`}
+                className={`card card-pad space-y-2 ${clash ? "border-amber-400" : ""} ${!viewing && pendAll.removing.has(s.id) ? "border-2 !border-[#00b7ff] shadow-[0_0_12px_1px_#00b7ff]" : ""}`}
               >
+                {!viewing && (() => {
+                  const g = pendingInfo.find((x) => x.section_id === s.id && x.action === "remove");
+                  return g ? (
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg bg-[#00b7ff]/10 px-3 py-2 text-sm text-ink-800">
+                      <span>💡 <strong>{g.from_name}</strong> suggests removing this class</span>
+                      <span className="ml-auto flex gap-2">
+                        <form action={answerSuggestionAction}>
+                          <input type="hidden" name="id" value={g.id} /><input type="hidden" name="answer" value="yes" /><input type="hidden" name="next" value={selfHref} />
+                          <button className="btn btn-primary px-3 py-1 text-xs">Accept</button>
+                        </form>
+                        <form action={answerSuggestionAction}>
+                          <input type="hidden" name="id" value={g.id} /><input type="hidden" name="answer" value="no" /><input type="hidden" name="next" value={selfHref} />
+                          <button className="btn btn-secondary px-3 py-1 text-xs">Ignore</button>
+                        </form>
+                      </span>
+                    </div>
+                  ) : null;
+                })()}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1056,7 +1077,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               <span className="text-xs text-ink-500">08:00 – 22:00</span>
             </div>
             {allSections.length ? (
-              <Timetable sections={allSections} targetHeight={520} suggestedIds={new Set(suggestedAdds.map((a) => a.id))} />
+              <Timetable sections={allSections} targetHeight={520} suggestedIds={new Set([...(viewing ? [] : suggestedAdds.map((a) => a.id)), ...(viewing ? [] : [...pendAll.removing])])} />
             ) : (
               <p className="text-sm text-ink-500">
                 {abroad

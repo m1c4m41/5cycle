@@ -49,7 +49,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const gridDenied = view.denied;
 
   const term = one(sp.term) || (await preferredTerm()) || (await defaultTerm());
-  const suggestedSecs = user && (viewed || !hostMode) ? (await pendingForGrid((viewed ?? user).id, term)).adds : [];
+  const pendView = user && (viewed || !hostMode) ? await pendingForGrid((viewed ?? user).id, term) : null;
+  // An advisor sees their own edits as applied; the student sees adds as neon-blue suggestions.
+  const suggestedSecs = viewed ? [] : pendView?.adds ?? [];
   refreshInBackground(term); // seats / perms / times: re-check the live feed after responding
   const q = one(sp.q);
   const schools = list(sp.school);
@@ -71,7 +73,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
 
   // All four are independent once `term` is known — one parallel fan-out
   // (they used to be ~10 serial Turso round-trips).
-  const [fx, { rows, total }, planned, userSets, gap] = await Promise.all([
+  const [fx, { rows, total }, plannedRaw, userSets, gap] = await Promise.all([
     facets(term),
     fill
       ? Promise.resolve({ rows: [] as Section[], total: 0 })
@@ -109,6 +111,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   // the terms that actually carry it (e.g. "bio 43LX" in a term without a lab).
   const otherTerms = !fill && total === 0 && q ? await termsWithQuery(q, term) : [];
 
+  const planned = viewed && pendView ? [...plannedRaw.filter((s) => !pendView.removing.has(s.id)), ...pendView.adds.filter((a) => !plannedRaw.some((x) => x.id === a.id))] : plannedRaw;
   const plannedIds = new Set(planned.map((s) => s.id));
 
   /** Does this section clash with the student's saved classes for the term? */
