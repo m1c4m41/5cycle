@@ -1,4 +1,3 @@
-import { bounceAdvisor } from "@/lib/advising";
 import Link from "next/link";
 import {
   deleteOwnFeedbackForm,
@@ -94,7 +93,6 @@ function Card({ p, signedIn, sort }: { p: FeedbackPost; signedIn: boolean; sort:
 }
 
 export default async function FeedbackPage({ searchParams }: { searchParams: Promise<SP> }) {
-  await bounceAdvisor();
   const sp = await searchParams;
   const user = await currentUser();
   const sort = one(sp.sort) === "new" ? "new" : "top";

@@ -20,7 +20,7 @@ const LINKS = [
 export async function Nav() {
   const user = await currentUser();
   const [unread, latestId] = user ? await Promise.all([unreadCount(user.id), latestUnreadId(user.id)]) : [0, null];
-  const links = user?.role === "advisor" ? [{ href: "/catalog", label: "Catalog" }, { href: "/advisor", label: "Advising" }] : [...LINKS, ...(user && (await isMentor(user.id)) ? [{ href: "/mentor", label: "Mentor" }] : [])];
+  const links = user?.role === "advisor" ? [{ href: "/catalog", label: "Catalog" }, { href: "/advisor", label: "Advising" }, { href: "/feedback", label: "Feedback" }] : [...LINKS, ...(user && (await isMentor(user.id)) ? [{ href: "/mentor", label: "Mentor" }] : [])];
   return (
     <header className="sticky top-0 z-30 px-3 pb-1 pt-2 sm:px-6">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2">
