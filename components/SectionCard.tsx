@@ -271,8 +271,11 @@ export function SectionCard({
 }
 
 import { EnrollButton } from "./EnrollButton";
+import { suggestAction } from "@/actions/advising";
+import { suggestTargets } from "@/lib/advising-mode";
+import { currentUser } from "@/lib/session";
 
-function EnrollSlot({
+async function EnrollSlot({
   s,
   planned,
   fit,
@@ -287,9 +290,21 @@ function EnrollSlot({
   previewHref?: string;
   next?: string;
 }) {
+  const targets = await suggestTargets(await currentUser());
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <EnrollButton sectionId={s.id} inPlan={planned} next={next} fromFill={fromFill} />
+      {targets.length > 0 ? (
+        <form action={suggestAction}>
+          <input type="hidden" name="sectionId" value={s.id} />
+          <input type="hidden" name="action" value="add" />
+          <input type="hidden" name="next" value={next ?? "/catalog"} />
+          <button className="btn btn-primary" title={`Sends a suggestion to ${targets.map((t) => t.name).join(", ")}; it only changes their plan if they accept`}>
+            Suggest to {targets.length === 1 ? targets[0].name : `${targets.length} students`}
+          </button>
+        </form>
+      ) : (
+        <EnrollButton sectionId={s.id} inPlan={planned} next={next} fromFill={fromFill} />
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {fit && fit.state !== "planned" && (
           <>

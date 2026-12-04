@@ -385,3 +385,31 @@ CREATE TABLE IF NOT EXISTS advising_invites (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_advising_inv_from ON advising_invites(from_id);
+
+-- A time window in which a mentor / advisor may look at a student's four-year plan.
+-- The student has to accept; access only exists while status = 'accepted' and now is inside the window.
+CREATE TABLE IF NOT EXISTS advising_sessions (
+  id         TEXT PRIMARY KEY,
+  host_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title      TEXT,
+  starts_at  INTEGER NOT NULL,
+  ends_at    INTEGER NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'pending',  -- pending | accepted | declined | ended
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_adv_sess_host ON advising_sessions(host_id);
+CREATE INDEX IF NOT EXISTS idx_adv_sess_student ON advising_sessions(student_id);
+
+-- A suggested change to a student's plan. Nothing happens until the student accepts.
+CREATE TABLE IF NOT EXISTS suggestions (
+  id         TEXT PRIMARY KEY,
+  from_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  action     TEXT NOT NULL,                    -- 'add' | 'remove'
+  section_id TEXT NOT NULL,
+  label      TEXT NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'pending',  -- pending | accepted | declined
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sugg_to ON suggestions(to_id);

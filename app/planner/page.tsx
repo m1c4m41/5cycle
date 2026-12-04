@@ -5,7 +5,6 @@
  * Mutations go through Server Actions (see lib/server.ts for why the browser
  * never calls /api/* directly in this sandbox).
  */
-import { bounceAdvisor } from "@/lib/advising";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -56,7 +55,11 @@ import type { ManualCourse, RequirementSet, Section, SetProgress } from "@/lib/t
 import { currentTermId } from "@/lib/ingest";
 import { refreshInBackground } from "@/lib/refresh";
 import { defaultTerm, preferredTerm } from "@/lib/term-pref";
-import { guidesOf } from "@/lib/advising";
+import { canReach, guidesOf, liveSession, liveStudents, userRowById } from "@/lib/advising";
+import { inAdvisingMode } from "@/lib/advising-mode";
+import { suggestAction } from "@/actions/advising";
+import { Countdown } from "@/components/Countdown";
+import { AdvisingPicker } from "@/components/AdvisingPicker";
 import { GuideCards } from "@/components/GuideCards";
 import { TermRemember } from "@/components/TermRemember";
 import { Explain } from "@/components/Explain";
@@ -112,9 +115,23 @@ function emptySummary(termId: string): TermSummary {
 }
 
 export default async function PlannerPage({ searchParams }: { searchParams: Promise<SP> }) {
-  await bounceAdvisor();
-  const user = await currentUser();
+  const me = await currentUser();
   const sp = await searchParams;
+
+  // An advisor / mentor opening a student's plan: allowed only inside a live session. The page then shows the student's data, read-only.
+  const studentParam = one(sp.student);
+  let viewing: { session: Awaited<ReturnType<typeof liveSession>> } | null = null;
+  let viewed = null as Awaited<ReturnType<typeof userRowById>> | null;
+  if (me && studentParam && studentParam !== me.id) {
+    const sess = (await inAdvisingMode(me)) && (await canReach(me.id, studentParam)) ? await liveSession(me.id, studentParam) : undefined;
+    if (!sess) redirect("/planner?err=" + encodeURIComponent("You can only open a student's plan during a session they accepted."));
+    viewed = (await userRowById(studentParam)) ?? null;
+    if (!viewed) redirect("/planner");
+    viewing = { session: sess };
+  }
+  const user = viewed ?? me;
+  const advisorOwn = me?.role === "advisor" && !viewing;
+  const picker = me && !viewing && (await inAdvisingMode(me)) ? await liveStudents(me.id) : [];
 
   // facets() (no term) and currentTermId() are independent — parallel.
   const [fxAll, curTerm] = await Promise.all([
@@ -124,7 +141,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const synced = fxAll.terms;
   const term = one(sp.term) || curTerm || synced[0]?.id || "";
   refreshInBackground(term);
-  const selfHref = `/planner?term=${term}`;
+  const selfHref = `/planner?term=${term}${viewing ? `&student=${viewed!.id}` : ""}`;
 
   // Guests browse a live-but-empty plan; every user-owned state degrades to
   // its empty form so the same markup renders for both. All four user reads
@@ -139,7 +156,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
     user ? alertSectionIds(user.id) : Promise.resolve(new Set<string>()),
   ]);
   const sections = enrollments.map((e) => e.section);
-  const guides = user && !isGuestUser(user) ? await guidesOf(user.id) : [];
+  const guides = user && !viewing && !isGuestUser(user) ? await guidesOf(user.id) : [];
   // Manually entered courses (study-abroad classes, transfer credit,
   // create-your-own) show up alongside catalog sections for this term.
   const manualSections = user
@@ -258,8 +275,16 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            My plan · {termLabel(term)}
+            {viewing ? `${user?.name} · ${termLabel(term)}` : advisorOwn ? `Term grid · ${termLabel(term)}` : `My plan · ${termLabel(term)}`}
           </h1>
+          {viewing && viewing.session && (
+            <p className="mt-1 text-sm">
+              <span className="chip border-emerald-300 bg-emerald-50 text-emerald-800">
+                viewing during a session · <Countdown startsAt={Number(viewing.session.starts_at)} endsAt={Number(viewing.session.ends_at)} />
+              </span>{" "}
+              <span className="text-ink-500">View only. Use Suggest and they approve each change.</span>
+            </p>
+          )}
           {user ? (
             <p className="mt-1 text-sm text-ink-600">
               {user.name} · {schoolShort(user.school)}
@@ -282,6 +307,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <form method="get" action="/planner" className="flex items-end gap-2">
+            {viewing && <input type="hidden" name="student" value={user!.id} />}
             <div>
               <label className="label" htmlFor="term">
                 Term
@@ -293,10 +319,10 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               Go
             </button>
             <Link href={`/catalog?term=${term}`} className="btn-primary">
-              Add courses
+              {viewing ? "Browse catalog to suggest" : "Add courses"}
             </Link>
           </form>
-          {user && <AbroadMenu groups={abroadGroups} marked={abroadTerms} next={selfHref} />}
+          {user && !viewing && <AbroadMenu groups={abroadGroups} marked={abroadTerms} next={selfHref} />}
         </div>
       </header>
 
@@ -306,6 +332,10 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           add a course you&apos;ll be asked for your campus (no account needed) or to sign in — the
           course you picked comes along and is added to your plan automatically.
         </div>
+      )}
+
+      {me && (viewing || picker.length > 0 || me.role === "advisor") && (me.role === "advisor" || (await inAdvisingMode(me))) && (
+        <AdvisingPicker me={me} currentId={viewing ? user!.id : ""} term={term} />
       )}
 
       {notices.err && (
@@ -374,8 +404,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           syncedTerms={synced.map((t) => t.id)}
           next={selfHref}
           activeId={countCourse?.id}
+          readOnly={!!viewing}
           addPanel={
-            addTerm ? (
+            addTerm && !viewing ? (
               <>
               <ScrollOnMount id="plan-add" />
               <form
@@ -440,7 +471,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         />
       )}
 
-      {user && (
+      {user && !viewing && (
         <div className="grid gap-6 lg:grid-cols-12">
         <form id="manual-add" action={addManualCourseAction} className="card card-pad space-y-3 self-start scroll-mt-20 lg:col-span-7">
           {manualTerm && <ScrollOnMount id="manual-add" />}
@@ -788,7 +819,16 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                     )}
                   </div>
                   <div className="shrink-0">
-                    <EnrollButton sectionId={s.id} inPlan={plannedIds.has(s.id)} />
+                    {viewing ? (
+                      <form action={suggestAction}>
+                        <input type="hidden" name="sectionId" value={s.id} />
+                        <input type="hidden" name="action" value="remove" />
+                        <input type="hidden" name="next" value={selfHref} />
+                        <button className="btn-secondary" title="Sends a suggestion; they approve or decline">Suggest removing</button>
+                      </form>
+                    ) : (
+                      <EnrollButton sectionId={s.id} inPlan={plannedIds.has(s.id)} />
+                    )}
                   </div>
                 </div>
 
@@ -849,16 +889,16 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <Link href={`/requirements?scope=all`} className="link text-xs">
+                      {!viewing && <Link href={`/requirements?scope=all`} className="link text-xs">
                         Edit counting boxes →
-                      </Link>
-                      <form action={removeManualCourseAction}>
+                      </Link>}
+                      {!viewing && <form action={removeManualCourseAction}>
                         <input type="hidden" name="id" value={s.id} />
                         <input type="hidden" name="next" value={selfHref} />
                         <button type="submit" className="btn-ghost px-2 py-1 text-xs text-red-600">
                           🗑 Remove
                         </button>
-                      </form>
+                      </form>}
                     </div>
                   </div>
                 </article>
@@ -867,7 +907,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             </section>
           )}
 
-          {enrollments.length > 0 && (
+          {enrollments.length > 0 && !viewing && (
             <form action={clearForm} className="flex items-center gap-2">
               <input type="hidden" name="term" value={term} />
               <input type="hidden" name="next" value={selfHref} />

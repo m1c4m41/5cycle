@@ -10,6 +10,7 @@ import { formatCredits, formatMeeting, termLabel } from "@/lib/util";
 import { findGapFillers, type GapResult } from "@/lib/gapfill";
 import { refreshInBackground } from "@/lib/refresh";
 import { defaultTerm, preferredTerm } from "@/lib/term-pref";
+import { SuggestBar } from "@/components/SuggestBar";
 import { TermRemember } from "@/components/TermRemember";
 import type { RequirementSet, Section } from "@/lib/types";
 import { SectionCard, type FitInfo } from "@/components/SectionCard";
@@ -148,6 +149,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   return (
     <div className="flex flex-col gap-5">
       <TermRemember term={term} explicit={!!one(sp.term)} />
+      <SuggestBar next="/catalog" />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Course catalog</h1>

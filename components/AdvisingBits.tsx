@@ -4,7 +4,9 @@ import type { Person } from "@/lib/advising";
 import { schoolShort } from "@/lib/util";
 import Link from "next/link";
 import { ConfirmForm } from "@/components/ConfirmForm";
-import { sendMailAction } from "@/actions/advising";
+import { endSessionAction, sendMailAction, sendSessionAction } from "@/actions/advising";
+import { Countdown } from "@/components/Countdown";
+import { fmtWindow } from "@/lib/advising";
 
 export function Flash({ ok, err }: { ok?: string; err?: string }) {
   return (
@@ -15,15 +17,22 @@ export function Flash({ ok, err }: { ok?: string; err?: string }) {
   );
 }
 
-export function PersonRow({ p, next, disconnect, extra }: { p: Person; next: string; disconnect?: boolean; extra?: ReactNode }) {
+export function PersonRow({ p, next, disconnect, extra, liveUntil }: { p: Person; next: string; disconnect?: boolean; extra?: ReactNode; liveUntil?: number }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
-      <Link href={`/advising/student/${p.id}`} className="font-semibold text-ink-900 hover:underline">{p.name}</Link>
+      <span className="font-semibold text-ink-900">{p.name}</span>
       <span className="chip border-ink-300 bg-ink-100 text-ink-600">{schoolShort(p.school as never)}</span>
       {p.grad_year && <span className="text-xs text-ink-500">Class of {p.grad_year}</span>}
       <span className="text-xs text-ink-400">{p.email}</span>
       <span className="ml-auto flex items-center gap-3 text-xs">
-        <Link href={`/advising/student/${p.id}`} className="link">Four-year schedule →</Link>
+        {liveUntil ? (
+          <>
+            <span className="chip border-emerald-300 bg-emerald-50 text-emerald-800">live · <Countdown startsAt={0} endsAt={liveUntil} /></span>
+            <Link href={`/planner?student=${p.id}`} className="link">Open planner →</Link>
+          </>
+        ) : (
+          <span className="text-ink-400" title="Send a session invite; they approve a time window first">no live session</span>
+        )}
         {disconnect && (
           <ConfirmForm
             action={disconnectAction}
@@ -41,9 +50,17 @@ export function PersonRow({ p, next, disconnect, extra }: { p: Person; next: str
   );
 }
 
-export function InviteForm({ action, label, hint }: { action: (fd: FormData) => Promise<void>; label: string; hint: string }) {
+export function InviteForm({ action, label, hint, kinds }: { action: (fd: FormData) => Promise<void>; label: string; hint: string; kinds?: { value: string; label: string }[] }) {
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
+      {kinds && (
+        <div>
+          <label className="label" htmlFor="invite-kind">Invite as</label>
+          <select id="invite-kind" name="kind" className="input">
+            {kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+          </select>
+        </div>
+      )}
       <div className="min-w-[14rem] flex-1">
         <label className="label" htmlFor="invite-email">{label}</label>
         <input id="invite-email" name="email" type="email" required className="input" placeholder="student@pomona.edu" />
@@ -92,7 +109,7 @@ export function PendingList({ items, origin }: { items: { token: string; to_emai
   );
 }
 
-export function MailForm({ audiences, next }: { audiences: { value: string; label: string }[]; next: string }) {
+export function MailForm({ audiences, people, next }: { audiences: { value: string; label: string }[]; people: Person[]; next: string }) {
   return (
     <form action={sendMailAction} className="space-y-2">
       <input type="hidden" name="next" value={next} />
@@ -102,6 +119,18 @@ export function MailForm({ audiences, next }: { audiences: { value: string; labe
           {audiences.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
         </select>
       </div>
+      {people.length > 0 && (
+        <details className="rounded-lg border border-ink-200 px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-semibold text-ink-600">Or pick individuals (overrides the group above)</summary>
+          <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+            {people.map((p) => (
+              <li key={p.id}>
+                <label className="flex items-center gap-2"><input type="checkbox" name="to" value={p.id} /> {p.name} <span className="text-xs text-ink-400">{p.email}</span></label>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div>
         <label className="label" htmlFor="mail-title">Subject</label>
         <input id="mail-title" name="title" required maxLength={120} className="input" />
@@ -113,5 +142,67 @@ export function MailForm({ audiences, next }: { audiences: { value: string; labe
       <p className="text-xs text-ink-500">It lands in their 5Cycle inbox, and they get an email telling them to check it.</p>
       <button className="btn btn-primary">Send</button>
     </form>
+  );
+}
+
+export type SessionItem = { id: string; student_name: string; starts_at: number; ends_at: number; status: string };
+
+export function SessionForm({ people, next }: { people: Person[]; next: string }) {
+  const tomorrow = new Date(Date.now() + 86400_000).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  return (
+    <form action={sendSessionAction} className="space-y-3">
+      <input type="hidden" name="next" value={next} />
+      <p className="text-xs text-ink-500">
+        You can look at a student&rsquo;s four-year plan only during a session they accept. Pick a day and a time frame (Claremont time), choose who it goes to, and each student gets an invite in their inbox.
+      </p>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <div className="sm:col-span-4">
+          <label className="label" htmlFor="ses-title">Title (optional)</label>
+          <input id="ses-title" name="title" maxLength={80} className="input" placeholder="Spring planning" />
+        </div>
+        <div><label className="label" htmlFor="ses-date">Day</label><input id="ses-date" name="date" type="date" required defaultValue={tomorrow} className="input" /></div>
+        <div><label className="label" htmlFor="ses-start">From</label><input id="ses-start" name="start" type="time" required defaultValue="14:00" className="input" /></div>
+        <div><label className="label" htmlFor="ses-end">To</label><input id="ses-end" name="end" type="time" required defaultValue="14:30" className="input" /></div>
+      </div>
+      {people.length === 0 ? (
+        <p className="text-sm text-ink-500">No students to invite yet.</p>
+      ) : (
+        <fieldset>
+          <legend className="label">Send to</legend>
+          <ul className="grid gap-1 sm:grid-cols-2">
+            {people.map((p) => (
+              <li key={p.id}><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="to" value={p.id} /> {p.name}</label></li>
+            ))}
+          </ul>
+        </fieldset>
+      )}
+      <button className="btn btn-primary" disabled={people.length === 0}>Send session invites</button>
+    </form>
+  );
+}
+
+export function SessionList({ items, next }: { items: SessionItem[]; next: string }) {
+  if (!items.length) return <p className="text-sm text-ink-500">No upcoming sessions.</p>;
+  return (
+    <ul className="divide-y divide-ink-100">
+      {items.map((x) => (
+        <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm">
+          <span className="font-semibold">{x.student_name}</span>
+          <span className="text-xs text-ink-500">{fmtWindow(Number(x.starts_at), Number(x.ends_at))}</span>
+          {x.status === "accepted" ? (
+            <span className="chip border-emerald-300 bg-emerald-50 text-emerald-800">accepted · <Countdown startsAt={Number(x.starts_at)} endsAt={Number(x.ends_at)} /></span>
+          ) : (
+            <span className="chip border-amber-300 bg-amber-50 text-amber-800">waiting for a reply</span>
+          )}
+          {x.status === "accepted" && (
+            <form action={endSessionAction} className="ml-auto">
+              <input type="hidden" name="id" value={x.id} />
+              <input type="hidden" name="next" value={next} />
+              <button className="text-xs text-ink-400 hover:text-red-600">End now</button>
+            </form>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

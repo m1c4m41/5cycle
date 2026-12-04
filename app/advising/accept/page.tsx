@@ -11,6 +11,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?
 const WHAT = {
   mentor: (n: string) => ({ h: `${n} invited you to be a mentor`, p: "As a mentor you can see the four-year course schedule of each of your mentees and invite more students. Your advisor can also see your schedule and your mentees' schedules. Nothing else in your account is shared." }),
   mentee: (n: string) => ({ h: `${n} invited you to be their mentee`, p: "Your mentor (and their advisor) will be able to see your four-year course schedule. Nothing else in your account is shared. You can disconnect any time from your planner." }),
+  advisee: (n: string) => ({ h: `${n} invited you to connect`, p: "If you accept, this advisor can ask to look at your four-year course schedule. You approve every viewing time, and you can disconnect any time. Nothing else in your account is shared." }),
   advisor_request: (n: string) => ({ h: `${n} asked you to be their advisor`, p: "If you accept, you can see their four-year course schedule. Nothing else in their account is shared." }),
 } as const;
 
