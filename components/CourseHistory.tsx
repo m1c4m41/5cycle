@@ -18,6 +18,10 @@ export type HistoryCourse = {
   termLabel: string;
   manual: boolean;
   glyph?: string;
+  /** An advisor / mentor suggested it; the student has not accepted yet (neon blue). */
+  suggested?: boolean;
+  /** A removal of this class has been suggested. */
+  removing?: boolean;
 };
 
 const SEASONS = [
@@ -82,6 +86,7 @@ export function CourseHistory({
   activeId,
   addPanel,
   readOnly = false,
+  suggestHref,
 }: {
   courses: HistoryCourse[];
   currentTerm: string;
@@ -98,6 +103,8 @@ export function CourseHistory({
   addPanel?: ReactNode;
   /** An advisor / mentor viewing a student's schedule: no add, remove or counting links. */
   readOnly?: boolean;
+  /** Read-only advisor view: where "+ suggest a class" for a term goes. */
+  suggestHref?: (termId: string) => string;
 }) {
   const placed = courses.filter((c) => c.termId && /^(FA|SP|SU)\d{4}$/.test(c.termId));
   const loose = courses.filter((c) => !placed.includes(c));
@@ -177,17 +184,21 @@ export function CourseHistory({
                         </div>
                       )}
                       {here.length === 0 ? (
-                        readOnly ? <span className="text-ink-300">—</span> : <AddHere id={id} next={next} past={past} synced={synced.has(id)} />
+                        readOnly ? (suggestHref && termKey(id) >= cur && synced.has(id) ? <a href={suggestHref(id)} className="block text-ink-400 hover:text-brand-700" title={`Suggest a class for ${termLabel(id)}`}>+ suggest a class</a> : <span className="text-ink-300">—</span>) : <AddHere id={id} next={next} past={past} synced={synced.has(id)} />
                       ) : (
                         <ul className="space-y-1">
                           {here.map((c) => (
                             <li key={c.id} className={cn(
                                 "rounded-md border px-1.5 py-1 leading-snug",
-                                isPlan(c)
+                                c.suggested
+                                  ? "border-2 border-[#00b7ff] bg-[#00b7ff]/10 shadow-[0_0_10px_1px_#00b7ff]" // suggested: waiting for the student
+                                  : isPlan(c)
                                   ? "border-dashed border-amber-500 bg-amber-50/60" // planned: not a real class yet
                                   : "border-solid border-ink-400 bg-white shadow-sm", // added: in your plan or taken
                               )} title={`${c.code} — ${c.title}`}>
-                              {past && !isPlan(c) && <span className="mr-0.5 text-emerald-700">✓</span>}
+                              {c.suggested && <span className="mr-1" title="Suggested, waiting for the student">💡</span>}
+                              {c.removing && <span className="mr-1 text-[10px] font-semibold uppercase text-[#0086c3]" title="Removal suggested">remove?</span>}
+                              {past && !isPlan(c) && !c.suggested && <span className="mr-0.5 text-emerald-700">✓</span>}
                               {c.glyph && <span aria-hidden>{c.glyph} </span>}{isPlan(c) && <span className="mr-1 text-[10px] font-semibold uppercase text-ink-500">plan</span>}
                               <span className="font-semibold text-ink-800">{c.manual ? c.title : c.code}</span>
                               {!c.manual && <span className="block truncate text-ink-500">{c.title}</span>}

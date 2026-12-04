@@ -58,12 +58,13 @@ import { refreshInBackground } from "@/lib/refresh";
 import { defaultTerm, preferredTerm } from "@/lib/term-pref";
 import { canReach, guidesOf, liveSession, liveStudents, userRowById } from "@/lib/advising";
 import { inAdvisingMode } from "@/lib/advising-mode";
-import { endSessionAction, suggestAction } from "@/actions/advising";
+import { answerSuggestionAction, endSessionAction, suggestAction } from "@/actions/advising";
 import { Countdown } from "@/components/Countdown";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { LiveSuggestions } from "@/components/LiveSuggestions";
 import { resolveView } from "@/lib/advising-view";
-import { pendingForGrid } from "@/lib/advising";
+import { pendingForGrid, pendingSuggestionsFor } from "@/lib/advising";
+import { searchSections } from "@/lib/catalog";
 import { AdvisingPicker } from "@/components/AdvisingPicker";
 import { GuideCards } from "@/components/GuideCards";
 import { TermRemember } from "@/components/TermRemember";
@@ -164,8 +165,10 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         .filter((m) => m.term_id === term)
         .map((m) => manualPseudoSection(m, user.school))
     : [];
-  const pend = user && (viewed || !hostMode) && !isGuestUser(user) ? await pendingForGrid(user.id, term) : { adds: [] as typeof sections, removing: new Set<string>() };
+  const pendAll = user && (viewed || !hostMode) && !isGuestUser(user) ? await pendingForGrid(user.id) : { adds: [] as typeof sections, removing: new Set<string>() };
+  const pend = { adds: pendAll.adds.filter((a) => a.term_id === term), removing: pendAll.removing };
   const suggestedAdds = pend.adds.filter((a) => !sections.some((x) => x.id === a.id));
+  const pendingInfo = user && (viewed || !hostMode) && !isGuestUser(user) ? await pendingSuggestionsFor(user.id) : [];
   const allSections = [...sections, ...manualSections, ...suggestedAdds];
   const manualCredits = Number(
     manualSections.reduce((a, s) => a + s.credits_5c, 0).toFixed(2),
@@ -204,7 +207,11 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
       termId: e.section.term_id,
       termLabel: termLabel(e.section.term_id),
       manual: false,
+      removing: pendAll.removing.has(e.section.id),
     })),
+    ...pendAll.adds
+      .filter((a) => !allEnrollments.some((e) => e.section.id === a.id))
+      .map((a) => ({ id: a.id, code: a.code_string, title: a.title, credits: a.credits_5c, termId: a.term_id, termLabel: termLabel(a.term_id), manual: false, suggested: true })),
     ...manualCourses.map((m) => {
       const label = /(Fall|Spring|Summer)\s+(\d{4})/i.exec(m.term_label);
       const fromLabel = label
@@ -377,6 +384,44 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
       {me && hostMode && (
         <AdvisingPicker me={me} currentId={viewing ? user!.id : ""} term={term} />
       )}
+      {viewing && user && (
+        <section id="suggest" className="card card-pad scroll-mt-20 space-y-3 border-[#00b7ff]">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-bold">Suggest a class for {termLabel(term)}</h2>
+            <span className="text-xs text-ink-500">It shows in neon blue for {user.name} and is added only if they accept.</span>
+          </div>
+          <form method="get" action="/planner" className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="student" value={user.id} />
+            <input type="hidden" name="term" value={term} />
+            <input name="sq" defaultValue={one(sp.sq)} placeholder="chem 014, intro psych, math 58…" className="input min-w-[14rem] flex-1" aria-label="Search classes" />
+            <button className="btn btn-secondary">Search</button>
+          </form>
+          {one(sp.sq) && (
+            <ul className="divide-y divide-ink-100">
+              {(await searchSections({ q: one(sp.sq), term, limit: 12 })).rows.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <span className="font-mono font-semibold">{r.code_string}</span> <span className="text-ink-600">{truncate(r.title, 70)}</span>
+                    <span className="block text-xs text-ink-500">{r.meetings.length ? r.meetings.map((m) => `${m.days} ${secondsTo12h(m.start_time)}–${secondsTo12h(m.end_time)}`).join("; ") : "no meeting time in feed"}</span>
+                  </span>
+                  {sections.some((x) => x.id === r.id) ? (
+                    <span className="text-xs text-ink-500">already in plan</span>
+                  ) : pend.adds.some((x) => x.id === r.id) ? (
+                    <span className="chip border-[#00b7ff] bg-[#00b7ff]/10 text-ink-700">💡 Suggested</span>
+                  ) : (
+                    <form action={suggestAction}>
+                      <input type="hidden" name="sectionId" value={r.id} />
+                      <input type="hidden" name="action" value="add" />
+                      <input type="hidden" name="next" value={`${selfHref}&sq=${encodeURIComponent(one(sp.sq))}#suggest`} />
+                      <button className="btn btn-primary px-3 py-1 text-xs">Suggest</button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {notices.err && (
         <div className="card card-pad border-red-300 bg-red-50 text-sm text-red-800">
@@ -445,6 +490,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           next={selfHref}
           activeId={countCourse?.id}
           readOnly={!!viewing}
+          suggestHref={viewing ? (t) => `/planner?term=${t}&student=${user!.id}#suggest` : undefined}
           addPanel={
             addTerm && !viewing ? (
               <>
@@ -749,7 +795,36 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         {/* Left: the list */}
         <div className="space-y-3 lg:col-span-7">
           <h2 className="text-lg font-bold">Saved courses</h2>
-          {enrollments.length === 0 && manualSections.length === 0 && (
+          {suggestedAdds.length > 0 && (
+            <div className="space-y-2" aria-label="Suggested classes">
+              {suggestedAdds.map((s) => {
+                const g = pendingInfo.find((x) => x.section_id === s.id && x.action === "add");
+                return (
+                  <article key={s.id} className="card card-pad flex flex-wrap items-center gap-x-3 gap-y-1 border-2 border-[#00b7ff] bg-[#00b7ff]/10 shadow-[0_0_12px_1px_#00b7ff]">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-[#0086c3]">💡 Suggested{g ? ` by ${g.from_name}` : ""}{viewing ? " · waiting for the student" : ""}</p>
+                      <Link href={`/section/${encodeURIComponent(s.id)}`} className="font-mono text-sm font-bold hover:underline">{s.code_string}</Link>
+                      <p className="text-sm text-ink-800">{truncate(s.title, 90)}</p>
+                      <p className="text-xs text-ink-500">{s.meetings.length ? s.meetings.map((m) => `${m.days} ${secondsTo12h(m.start_time)}–${secondsTo12h(m.end_time)}`).join("; ") : "no meeting time in feed"}</p>
+                    </div>
+                    {g && !viewing && (
+                      <span className="flex gap-2">
+                        <form action={answerSuggestionAction}>
+                          <input type="hidden" name="id" value={g.id} /><input type="hidden" name="answer" value="yes" /><input type="hidden" name="next" value={selfHref} />
+                          <button className="btn btn-primary px-3 py-1 text-xs">Accept</button>
+                        </form>
+                        <form action={answerSuggestionAction}>
+                          <input type="hidden" name="id" value={g.id} /><input type="hidden" name="answer" value="no" /><input type="hidden" name="next" value={selfHref} />
+                          <button className="btn btn-secondary px-3 py-1 text-xs">Ignore</button>
+                        </form>
+                      </span>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          {enrollments.length === 0 && manualSections.length === 0 && suggestedAdds.length === 0 && (
             <div className="card card-pad text-sm text-ink-600">
               Nothing saved for {termLabel(term)} yet.{" "}
               {!user ? (

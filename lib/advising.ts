@@ -410,9 +410,9 @@ export async function pickerCategories(u: UserRow): Promise<PickerCategory[]> {
 }
 
 /** Classes a student has pending "add" suggestions for in a term (shown in neon blue on the grid), plus classes with a pending "remove". */
-export async function pendingForGrid(studentId: string, termId: string) {
+export async function pendingForGrid(studentId: string, termId?: string) {
   const rows = await all<{ section_id: string; action: "add" | "remove" }>("SELECT section_id, action FROM suggestions WHERE to_id = ? AND status = 'pending'", [studentId]);
   const { getSectionsByIds } = await import("@/lib/catalog");
   const adds = await getSectionsByIds(rows.filter((r) => r.action === "add").map((r) => r.section_id));
-  return { adds: adds.filter((a) => a.term_id === termId), removing: new Set(rows.filter((r) => r.action === "remove").map((r) => r.section_id)) };
+  return { adds: termId ? adds.filter((a) => a.term_id === termId) : adds, removing: new Set(rows.filter((r) => r.action === "remove").map((r) => r.section_id)) };
 }
